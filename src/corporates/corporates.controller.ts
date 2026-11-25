@@ -68,6 +68,43 @@ export class CorporatesController {
     }
   }
 
+  // Export — same body as /paginated: { search_text?, name?, status?, registrationNumber? }
+  @Post('/export-pdf')
+  async exportPdf(
+    @Body() dto: CorporatePaginatedDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const url = await this.corporatesService.exportPdf(dto);
+      return ResponseHelper.success({
+        res,
+        data: { url },
+        message: 'Corporates PDF generated successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  @Post('/export-excel')
+  async exportExcel(
+    @Body() dto: CorporatePaginatedDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const url = await this.corporatesService.exportExcel(dto);
+      return ResponseHelper.success({
+        res,
+        data: { url },
+        message: 'Corporates Excel generated successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
   // 3. READ BY ID
   @Get('/detail/:id')
   async findOne(
@@ -119,7 +156,7 @@ export class CorporatesController {
       return ResponseHelper.success({
         res,
         data,
-        message: 'Pending corporate deleted successfully',
+        message: 'Corporate deleted successfully',
       });
     } catch (error) {
       return ResponseHelper.error({ res, req, error });

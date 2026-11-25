@@ -1,5 +1,6 @@
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
+import * as ExcelJS from 'exceljs';
 import * as fs from 'fs';
 import * as handlebars from 'handlebars';
 import moment from 'moment';
@@ -92,6 +93,12 @@ export class CorporatesService {
   // 2. PAGINATED LISTING
   async paginated(data: any = {}) {
     const dto: CorporatePaginatedDto = data.dto || {};
+    const query = this.getCorporatesFilterQuery(dto);
+    return await Corporate.pagination(query, data);
+  }
+
+  // Shared by paginated + exports so both always return the same rows
+  private getCorporatesFilterQuery(dto: CorporatePaginatedDto = {}) {
     const query = Corporate.query();
 
     if (dto.search_text) {
@@ -121,7 +128,170 @@ export class CorporatesService {
     query.withGraphFetched('[corporateAddresses]');
     query.orderBy('id', 'desc');
 
-    return await Corporate.pagination(query, data);
+    return query;
+  }
+
+  // ─── EXPORT (same body as /paginated) ────────────────────────────────────────
+
+  private getExportFilters(dto: CorporatePaginatedDto) {
+    const filters: { label: string; value: string }[] = [];
+    if (dto.search_text) filters.push({ label: 'Search', value: dto.search_text });
+    if (dto.name) filters.push({ label: 'Name', value: dto.name });
+    if (dto.status) filters.push({ label: 'Status', value: this.capitalize(dto.status) });
+    if (dto.registrationNumber) {
+      filters.push({ label: 'Registration No.', value: dto.registrationNumber });
+    }
+    return filters;
+  }
+
+  private mapExportRow(corporate: any, index: number) {
+    const status = String(corporate.status || '').toLowerCase();
+    const statusClass =
+      status === 'approved'
+        ? 'badge-approved'
+        : status === 'pending'
+          ? 'badge-pending'
+          : 'badge-rejected';
+    return {
+      row_number: index + 1,
+      name: corporate.name || '-',
+      registration_number: corporate.registrationNumber || '-',
+      contact_person: corporate.contactPersonName || '-',
+      email: corporate.email || '-',
+      contact_number: corporate.contactNumber || '-',
+      status: this.capitalize(status) || '-',
+      status_class: statusClass,
+      submitted_at:
+        GlobalHelper.formatDate(corporate.createdAt || corporate.creationDateTime) || '-',
+    };
+  }
+
+  async exportExcel(dto: CorporatePaginatedDto = {}): Promise<string> {
+    const corporatesRaw: any[] = await this.getCorporatesFilterQuery(dto);
+    const corporates = corporatesRaw.map((c, i) => this.mapExportRow(c, i));
+    const filters = this.getExportFilters(dto);
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Corporates');
+
+    const headers = [
+      { key: 'row_number', name: '#', width: 6, align: 'center' },
+      { key: 'name', name: 'Company Name', width: 30, align: 'left' },
+      { key: 'registration_number', name: 'Registration No.', width: 18, align: 'center' },
+      { key: 'contact_person', name: 'Contact Person', width: 24, align: 'left' },
+      { key: 'email', name: 'Email Address', width: 30, align: 'left' },
+      { key: 'contact_number', name: 'Contact Number', width: 18, align: 'center' },
+      { key: 'status', name: 'Status', width: 13, align: 'center' },
+      { key: 'submitted_at', name: 'Submission Date', width: 18, align: 'center' },
+    ];
+
+    const lastColLetter = String.fromCharCode(65 + headers.length - 1);
+
+    const metaRow = worksheet.addRow([
+      `Generated At: ${GlobalHelper.getDateTime()}`,
+      `Total Records: ${corporates.length}`,
+    ]);
+    metaRow.font = { italic: true, size: 9, color: { argb: '555555' } };
+
+    const titleRow = worksheet.addRow(['Corporates Report']);
+    worksheet.mergeCells(`A2:${lastColLetter}2`);
+    const titleCell = worksheet.getCell('A2');
+    titleCell.font = { bold: true, size: 14, color: { argb: '1447B1' } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    titleRow.height = 28;
+
+    if (filters.length > 0) {
+      const filterStr = filters.map((f) => `${f.label}: ${f.value}`).join('  |  ');
+      worksheet.addRow([`Applied Filters: ${filterStr}`]);
+      worksheet.mergeCells(`A3:${lastColLetter}3`);
+      const fCell = worksheet.getCell('A3');
+      fCell.font = { italic: true, size: 9, color: { argb: '333333' } };
+      fCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F1F5F9' } };
+    }
+
+    worksheet.addRow([]);
+
+    const headerRow = worksheet.addRow(headers.map((h) => h.name));
+    headerRow.height = 22;
+    headerRow.eachCell((cell, colNum) => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0F172A' } };
+      cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 10 };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: (headers[colNum - 1]?.align as any) || 'left',
+      };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'CBD5E1' } },
+        bottom: { style: 'medium', color: { argb: '000000' } },
+      };
+    });
+
+    corporates.forEach((corporate, index) => {
+      const r = worksheet.addRow(headers.map((h) => corporate[h.key] ?? '-'));
+      r.height = 19;
+      const isEven = index % 2 === 0;
+      r.eachCell((cell, colNum) => {
+        cell.font = { size: 9, color: { argb: '1E293B' } };
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: (headers[colNum - 1]?.align as any) || 'left',
+        };
+        cell.border = { bottom: { style: 'thin', color: { argb: 'E2E8F0' } } };
+        if (isEven) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+        }
+      });
+    });
+
+    headers.forEach((h, idx) => {
+      worksheet.getColumn(idx + 1).width = h.width;
+    });
+
+    const buffer: any = await workbook.xlsx.writeBuffer();
+    return this.uploadReport(
+      buffer,
+      `report/corporates-${Date.now()}.xlsx`,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+  }
+
+  async exportPdf(dto: CorporatePaginatedDto = {}): Promise<string> {
+    const corporatesRaw: any[] = await this.getCorporatesFilterQuery(dto);
+    const corporates = corporatesRaw.map((c, i) => this.mapExportRow(c, i));
+    const filters = this.getExportFilters(dto);
+    const countByStatus = (status: string) =>
+      corporatesRaw.filter((c) => String(c.status || '').toLowerCase() === status).length;
+
+    const html = await this.renderHtmlTemplate('corporates/corporates-report.html', {
+      generated_at: GlobalHelper.getDateTime(),
+      total_records: corporates.length,
+      approved_records: countByStatus('approved'),
+      pending_records: countByStatus('pending'),
+      rejected_records: countByStatus('rejected'),
+      has_filters: filters.length > 0,
+      filters,
+      corporates,
+    });
+
+    const pdfBuffer = await this.htmlToPdfBuffer(html, true);
+    return this.uploadReport(pdfBuffer, `report/corporates-${Date.now()}.pdf`, 'application/pdf');
+  }
+
+  private capitalize(value?: string) {
+    if (!value) return '';
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
+
+  private async uploadReport(body: any, fileKey: string, contentType: string) {
+    await this.s3Client.send(
+      new PutObjectCommand({
+        Bucket: this.bucketName,
+        Key: fileKey,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+    return this.appConfigService.getR2Url(fileKey);
   }
 
   // 3. READ BY ID
@@ -544,16 +714,16 @@ export class CorporatesService {
       AppException.notFound({ message: `Corporate #${id} not found` });
     }
 
-    // 2. Validate status is 'pending'
+    // 2. Validate status is 'pending' or 'rejected'
     const currentStatus = (
       corporate.status ||
       corporate.statusCorporate ||
       ''
     ).toLowerCase();
 
-    if (currentStatus !== 'pending') {
+    if (!['pending', 'rejected'].includes(currentStatus)) {
       AppException.badRequest({
-        message: `Only corporates with 'pending' status can be deleted. Current status is '${corporate.status || corporate.statusCorporate}'.`,
+        message: `Only corporates with 'pending' or 'rejected' status can be deleted. Current status is '${corporate.status || corporate.statusCorporate}'.`,
       });
     }
 
