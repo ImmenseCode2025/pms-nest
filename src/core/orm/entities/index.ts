@@ -49,3 +49,4 @@ export * from './wallet.entity';
 export * from './operator.entity';
 export * from './pos-device.entity';
 export * from './pos-device-logs.entity';
+export * from './device-tokens.entity';

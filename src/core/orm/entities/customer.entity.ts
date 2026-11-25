@@ -25,6 +25,9 @@ export class Customer extends Mapping {
   creationDateTime?: Date | string;
   platform?: 'Smart Parking' | 'Parking Website' | 'Islamabad App';
   fullAddress?: string;
+  location?: string;
+  latitude?: string;
+  longitude?: string;
   updatedAt?: Date | string;
   creationSource?: 'google' | 'microsoft' | 'facebook' | 'manual' | 'apple';
 

@@ -176,4 +176,6 @@ export class GlobalHelper {
     }
     return hardWareData;
   }
+
+  
 }
