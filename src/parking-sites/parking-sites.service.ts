@@ -53,6 +53,45 @@ export class ParkingSitesService {
     return sites;
   }
 
+  // Public: all sites with their info + per-vehicle-type pricing.
+  async publicInfo() {
+    const sites: any[] = await ParkingSite.query()
+      .select(
+        'id',
+        'name',
+        'sgi',
+        'location',
+        'latitude',
+        'longitude',
+        'area',
+        'status',
+      )
+      .withGraphFetched('siteParkingPrices.price_vehicle_type')
+      .modifyGraph('siteParkingPrices', (builder) => {
+        builder.select('id', 'siteId', 'vehicleType', 'amount');
+      })
+      .modifyGraph('siteParkingPrices.price_vehicle_type', (builder) => {
+        builder.select('id', 'name');
+      })
+      .orderBy('name', 'asc');
+
+    return sites.map((site) => ({
+      id: site.id,
+      name: site.name,
+      sgi: site.sgi,
+      location: site.location,
+      latitude: site.latitude,
+      longitude: site.longitude,
+      area: site.area,
+      status: site.status,
+      pricing: (site.siteParkingPrices || []).map((p: any) => ({
+        vehicleTypeId: p.vehicleType,
+        vehicleTypeName: p.price_vehicle_type?.name ?? null,
+        amount: p.amount,
+      })),
+    }));
+  }
+
   async detail(id: number) {
     const site = await ParkingSite.query()
       .findById(id)

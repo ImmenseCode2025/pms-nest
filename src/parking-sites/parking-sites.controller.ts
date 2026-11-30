@@ -55,6 +55,22 @@ export class ParkingSitesController {
     }
   }
 
+  // Public: all parking sites + pricing per vehicle type.
+  @Public()
+  @Get('/public-info')
+  async publicInfo(@Req() req: Request, @Res() res: Response) {
+    try {
+      const data = await this.parkingSitesService.publicInfo();
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Parking info fetched successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
   @Post('/paginated')
   async paginated(
     @Body() dto: SearchParkingSitesDto,
