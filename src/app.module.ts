@@ -35,6 +35,7 @@ import { OperatorsModule } from './operators/operators.module';
 import { ParkingReceiptSummaryModule } from './parking-receipt-summary/parking-receipt-summary.module';
 import { PosDevicesModule } from './pos-devices/pos-devices.module';
 import { VehicleTypesModule } from './vehicle-types/vehicle-types.module';
+import { HandheldParkingTokenModule } from './handheld-parking-token/handheld-parking-token.module';
 import { PortalNotificationsModule } from './portal-notifications/portal-notifications.module';
 import { CorporateFinanceModule } from './corporate-finance/corporate-finance.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -86,6 +87,7 @@ import { PaymentsModule } from './payments/payments.module';
     ParkingReceiptSummaryModule,
     PosDevicesModule,
     VehicleTypesModule,
+    HandheldParkingTokenModule,
     PortalNotificationsModule,
     CorporateFinanceModule,
     PaymentsModule,

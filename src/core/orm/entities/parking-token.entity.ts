@@ -24,6 +24,7 @@ export class ParkingToken extends Mapping {
   customer?: number;
   vehicleType?: number;
   paymentMethod?: number;
+  tokenType?: string;
   carNo?: string;
   isExited?: boolean | number;
   updatedAt?: Date | string;

@@ -67,6 +67,11 @@ export enum LikeableType {
   COMMENT = 'comment',
 }
 
+export enum TokenTypeEnum {
+  TicketMachine = 'ticketMachine',
+  Handheld = 'handheld',
+}
+
 export enum ContestsStatusEnum {
   DRAFT = 'draft',
   PUBLISHED = 'published',
@@ -208,7 +213,10 @@ export enum HandheldPaymentMethodEnum {
   SKIP = 'skip',
 }
 
-export const HandheldPaymentMethodIdMap: Record<HandheldPaymentMethodEnum, number | null> = {
+export const HandheldPaymentMethodIdMap: Record<
+  HandheldPaymentMethodEnum,
+  number | null
+> = {
   [HandheldPaymentMethodEnum.SCRATCH_CARD]: 6,
   [HandheldPaymentMethodEnum.FOC]: 14,
   [HandheldPaymentMethodEnum.POS]: 15,
@@ -231,4 +239,7 @@ export const VehicleTypeIdMap: Record<VehicleTypeEnum, number> = {
   [VehicleTypeEnum.VAN]: 5,
 };
 
-export { VehicleTypeEnum as HandheldVehicleTypeEnum, VehicleTypeIdMap as HandheldVehicleTypeIdMap };
+export {
+  VehicleTypeEnum as HandheldVehicleTypeEnum,
+  VehicleTypeIdMap as HandheldVehicleTypeIdMap,
+};
