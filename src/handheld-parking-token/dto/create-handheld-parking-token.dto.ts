@@ -1,4 +1,4 @@
-import { IsNotEmpty } from 'class-validator';
+import { IsNotEmpty, IsOptional } from 'class-validator';
 
 export class CreateHandheldParkingTokenDto {
   // id?: number;
@@ -40,7 +40,7 @@ export class CreateHandheldParkingTokenDto {
   @IsNotEmpty()
   vehicleType: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   paymentMethod: string;
 
   @IsNotEmpty()
