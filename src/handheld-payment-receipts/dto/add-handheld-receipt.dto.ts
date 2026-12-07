@@ -1,8 +1,5 @@
 import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
-import {
-  HandheldPaymentMethodEnum,
-  VehicleTypeEnum,
-} from 'src/core/helper/enum/global.enum';
+import { VehicleTypeEnum } from 'src/core/helper/enum/global.enum';
 
 export class AddHandheldReceiptDto {
   @IsNotEmpty()
@@ -24,10 +21,7 @@ export class AddHandheldReceiptDto {
   vehicleType: VehicleTypeEnum;
 
   @IsOptional()
-  @IsEnum(HandheldPaymentMethodEnum, {
-    message: `paymentMethod must be one of: ${Object.values(HandheldPaymentMethodEnum).join(', ')}`,
-  })
-  paymentMethod?: HandheldPaymentMethodEnum;
+  paymentMethod?: any;
 
   @IsNotEmpty()
   @IsString()
