@@ -35,6 +35,8 @@ export class ParkingToken extends Mapping {
   amount?: number | null;
   checkInOperatorId?: number | null;
   checkOutOperatorId?: number | null;
+  pos_id?: number | null;
+  foc_operator_id?: number | null;
 
     static get relationMappings() {
     return {

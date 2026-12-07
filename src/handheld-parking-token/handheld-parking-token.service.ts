@@ -7,10 +7,12 @@ import { GlobalHelper } from 'src/core/helper/global-helper';
 import { LodashHelper } from 'src/core/helper/lodash-helper';
 import { Operator, ParkingToken } from 'src/core/orm/entities';
 import { ParkingPrice } from 'src/core/orm/entities/parking-price.entity';
-import { CheckOutHandheldParkingTokenDto } from './dto/check-out-handheld-parking-token.dto';
 import { Readable } from 'stream';
+import { CheckOutHandheldParkingTokenDto } from './dto/check-out-handheld-parking-token.dto';
 import { CreateHandheldParkingTokenDto } from './dto/create-handheld-parking-token.dto';
 import { ShiftSummaryHandheldParkingTokenDto } from './dto/shift-summary-handheld-parking-token.dto';
+import { UpdateHandheldTokenFocOperatorDto } from './dto/update-token-foc-operator.dto';
+import { UpdateHandheldTokenPosDto } from './dto/update-token-pos.dto';
 
 const HANDHELD = 'handheld';
 
@@ -611,5 +613,56 @@ export class HandheldParkingTokenService {
       },
       response: 'success',
     };
+  }
+
+  // ───────────── POS / FOC operator / Get token ─────────────
+
+  /** Token number sy latest handheld token — na mile to 404 */
+  private async findLatestOrFail(tokenNumber: string): Promise<ParkingToken> {
+    const token = await ParkingToken.query()
+      .where({
+        tokenType: TokenTypeEnum.Handheld,
+        tokenNumber: (tokenNumber || '').trim(),
+      })
+      .orderBy('id', 'desc')
+      .first();
+
+    if (!token) {
+      AppException.notFound({
+        message: `Ticket with token number ${tokenNumber} not found`,
+      });
+    }
+    return token;
+  }
+
+  async updatePos(dto: UpdateHandheldTokenPosDto) {
+    const token = await this.findLatestOrFail(dto.tokenNumber);
+    const updated = await ParkingToken.query().patchAndFetchById(token.id, {
+      pos_id: dto.posId,
+      updatedAt: moment().format('YYYY-MM-DD HH:mm:ss'),
+    });
+    return {
+      tokenNumber: updated.tokenNumber,
+      posId: updated.pos_id,
+    };
+  }
+
+  async updateFocOperator(dto: UpdateHandheldTokenFocOperatorDto) {
+    const token = await this.findLatestOrFail(dto.tokenNumber);
+    const updated = await ParkingToken.query().patchAndFetchById(token.id, {
+      foc_operator_id: dto.focOperatorId,
+      updatedAt: moment().format('YYYY-MM-DD HH:mm:ss'),
+    });
+    return {
+      tokenNumber: updated.tokenNumber,
+      focOperatorId: updated.foc_operator_id,
+    };
+  }
+
+  /** Pora ticket — site, vehicle type, payment method saath, aur andar kitni der raha (minutes) */
+  async findByNumber(tokenNumber: string) {
+    const token: any = await this.findLatestOrFail(tokenNumber);
+    await token.$fetchGraph('[parking_site, vehicle_type, tokenPaymentMethod]');
+    return token;
   }
 }
