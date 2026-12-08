@@ -191,6 +191,10 @@ export class HandheldParkingTokenService {
     };
     if (dto.paymentMethod) patch.paymentMethod = Number(dto.paymentMethod);
     if (dto.amount) patch.amount = Number(dto.amount);
+    if (dto?.pos_id) patch.pos_id = Number(dto.pos_id);
+    if (dto?.foc_operator_id) {
+      patch.foc_operator_id = Number(dto.foc_operator_id);
+    }
 
     return await ParkingToken.query().patchAndFetchById(token.id, patch);
   }
@@ -375,6 +379,8 @@ export class HandheldParkingTokenService {
       );
       const rawPaymentMethod = this.cleanString(get(row, 'paymentMethod'));
       const rawAmount = this.cleanString(get(row, 'amount'));
+      const rawPosId = this.cleanString(get(row, 'pos_id'));
+      const rawFocOperatorId = this.cleanString(get(row, 'foc_operator_id'));
 
       if (!tokenNumber) continue;
 
@@ -408,6 +414,16 @@ export class HandheldParkingTokenService {
         continue;
       }
 
+      if (rawPosId && isNaN(Number(rawPosId))) {
+        fail(`Invalid pos_id: ${rawPosId}`);
+        continue;
+      }
+
+      if (rawFocOperatorId && isNaN(Number(rawFocOperatorId))) {
+        fail(`Invalid foc_operator_id: ${rawFocOperatorId}`);
+        continue;
+      }
+
       rows.push({
         rowNumber: r,
         tokenNumber,
@@ -415,6 +431,10 @@ export class HandheldParkingTokenService {
         checkOutOperatorId,
         paymentMethod,
         amount: rawAmount ? Number(rawAmount) : undefined,
+        pos_id: rawPosId ? Number(rawPosId) : undefined,
+        foc_operator_id: rawFocOperatorId
+          ? Number(rawFocOperatorId)
+          : undefined,
       });
     }
 
@@ -461,6 +481,10 @@ export class HandheldParkingTokenService {
             ? { paymentMethod: row.paymentMethod }
             : {}),
           ...(row.amount !== undefined ? { amount: row.amount } : {}),
+          ...(row.pos_id !== undefined ? { pos_id: row.pos_id } : {}),
+          ...(row.foc_operator_id !== undefined
+            ? { foc_operator_id: row.foc_operator_id }
+            : {}),
           updatedAt: now,
         },
       });

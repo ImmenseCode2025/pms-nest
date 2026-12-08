@@ -15,4 +15,10 @@ export class CheckOutHandheldParkingTokenDto {
 
   @IsOptional()
   amount?: string;
+
+  @IsOptional()
+  pos_id?: string;
+
+  @IsOptional()
+  foc_operator_id?: string;
 }
