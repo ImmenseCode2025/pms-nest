@@ -144,7 +144,14 @@ export class HandheldParkingTokenService {
     for (let i = 0; i < tokenNumbers.length; i += 1000) {
       const found = await ParkingToken.query()
         .whereIn('tokenNumber', tokenNumbers.slice(i, i + 1000))
-        .select('id', 'tokenNumber', 'isExited');
+        .select(
+          'id',
+          'tokenNumber',
+          'isExited',
+          'checkInDateTime',
+          'paymentMethod',
+          'amount',
+        );
       found.forEach((f) =>
         existingMap.set(this.cleanString(f.tokenNumber).toLowerCase(), f),
       );
@@ -176,27 +183,35 @@ export class HandheldParkingTokenService {
       .whereRaw('LOWER(TRIM(tokenNumber)) = LOWER(TRIM(?))', [dto.tokenNumber])
       .first();
 
-    if (!token) {
-      AppException.badRequest({ message: 'Token not found' });
-    }
-    if (token.isExited) {
+    if (token?.isExited) {
       AppException.badRequest({ message: 'Token already checked out' });
     }
 
-    const patch: Partial<ParkingToken> = {
+    const now = moment().format('YYYY-MM-DD HH:mm:ss');
+    const payload: Partial<ParkingToken> = {
       isExited: true,
       checkOutDateTime: dto.checkOutDateTime,
       checkOutOperatorId: Number(dto.checkOutOperatorId),
-      updatedAt: moment().format('YYYY-MM-DD HH:mm:ss'),
+      updatedAt: now,
     };
-    if (dto.paymentMethod) patch.paymentMethod = Number(dto.paymentMethod);
-    if (dto.amount) patch.amount = Number(dto.amount);
-    if (dto?.pos_id) patch.pos_id = Number(dto.pos_id);
+    if (dto.paymentMethod) payload.paymentMethod = Number(dto.paymentMethod);
+    if (dto.amount) payload.amount = Number(dto.amount);
+    if (dto?.pos_id) payload.pos_id = Number(dto.pos_id);
     if (dto?.foc_operator_id) {
-      patch.foc_operator_id = Number(dto.foc_operator_id);
+      payload.foc_operator_id = Number(dto.foc_operator_id);
     }
 
-    return await ParkingToken.query().patchAndFetchById(token.id, patch);
+    if (token) {
+      return await ParkingToken.query().patchAndFetchById(token.id, payload);
+    }
+
+    return await ParkingToken.query().insertAndFetch({
+      ...payload,
+      tokenNumber: dto.tokenNumber.trim(),
+      status: 'active',
+      tokenType: TokenTypeEnum.Handheld,
+      generatedDateTime: now,
+    });
   }
 
   // ───────────── Batch: Check-in ─────────────
@@ -303,8 +318,8 @@ export class HandheldParkingTokenService {
 
     const now = moment().format('YYYY-MM-DD HH:mm:ss');
     const toInsert: any[] = [];
+    const toUpdate: Array<{ id: number; patch: any }> = [];
     const seen = new Set<string>();
-    let skipped = 0;
 
     for (const row of rows) {
       const key = row.tokenNumber.toLowerCase();
@@ -318,8 +333,27 @@ export class HandheldParkingTokenService {
       }
       seen.add(key);
 
-      if (existingMap.has(key)) {
-        skipped++;
+      const existing = existingMap.get(key);
+      if (existing) {
+        // Agar token pehle se ho to update karo (checkout fields preserve rakho)
+        toUpdate.push({
+          id: existing.id,
+          patch: {
+            carNo: row.carNo,
+            hardware: row.hardware,
+            site: row.site,
+            vehicleType: row.vehicleType,
+            checkInDateTime: row.checkInDateTime,
+            checkInOperatorId: row.checkInOperatorId,
+            ...(!existing.isExited || existing.paymentMethod == null
+              ? { paymentMethod: row.paymentMethod }
+              : {}),
+            ...(!existing.isExited || existing.amount == null
+              ? { amount: row.amount }
+              : {}),
+            updatedAt: now,
+          },
+        });
         continue;
       }
 
@@ -341,18 +375,24 @@ export class HandheldParkingTokenService {
       });
     }
 
-    if (toInsert.length > 0) {
+    if (toInsert.length > 0 || toUpdate.length > 0) {
       const knex = ParkingToken.knex();
-      await knex.transaction((trx) =>
-        trx.batchInsert(ParkingToken.tableName, toInsert, 500),
-      );
+      await knex.transaction(async (trx) => {
+        if (toInsert.length > 0) {
+          await trx.batchInsert(ParkingToken.tableName, toInsert, 500);
+        }
+        for (const u of toUpdate) {
+          await trx(ParkingToken.tableName).where('id', u.id).update(u.patch);
+        }
+      });
     }
 
     return {
       inserted: toInsert.length,
-      skipped,
+      updated: toUpdate.length,
+      skipped: 0,
       errored: errors.length,
-      message: `${toInsert.length} Record(s) inserted, ${skipped} Record(s) already exist and ${errors.length} Record(s) errored`,
+      message: `${toInsert.length} Record(s) inserted, ${toUpdate.length} Record(s) updated and ${errors.length} Record(s) errored`,
       errors: errors.slice(0, 100),
     };
   }
@@ -443,6 +483,7 @@ export class HandheldParkingTokenService {
     );
 
     const now = moment().format('YYYY-MM-DD HH:mm:ss');
+    const toInsert: any[] = [];
     const toUpdate: Array<{ id: number; patch: any }> = [];
     const seen = new Set<string>();
 
@@ -461,48 +502,57 @@ export class HandheldParkingTokenService {
       }
       seen.add(key);
 
+      const patch = {
+        isExited: 1,
+        checkOutDateTime: row.checkOutDateTime,
+        checkOutOperatorId: row.checkOutOperatorId,
+        ...(row.paymentMethod !== undefined
+          ? { paymentMethod: row.paymentMethod }
+          : {}),
+        ...(row.amount !== undefined ? { amount: row.amount } : {}),
+        ...(row.pos_id !== undefined ? { pos_id: row.pos_id } : {}),
+        ...(row.foc_operator_id !== undefined
+          ? { foc_operator_id: row.foc_operator_id }
+          : {}),
+        updatedAt: now,
+      };
+
       const existing = existingMap.get(key);
       if (!existing) {
-        fail('Token not found');
-        continue;
-      }
-      if (existing.isExited) {
-        fail('Token already checked out');
+        toInsert.push({
+          ...patch,
+          tokenNumber: row.tokenNumber,
+          status: 'active',
+          tokenType: TokenTypeEnum.Handheld,
+          generatedDateTime: now,
+        });
         continue;
       }
 
       toUpdate.push({
         id: existing.id,
-        patch: {
-          isExited: 1,
-          checkOutDateTime: row.checkOutDateTime,
-          checkOutOperatorId: row.checkOutOperatorId,
-          ...(row.paymentMethod !== undefined
-            ? { paymentMethod: row.paymentMethod }
-            : {}),
-          ...(row.amount !== undefined ? { amount: row.amount } : {}),
-          ...(row.pos_id !== undefined ? { pos_id: row.pos_id } : {}),
-          ...(row.foc_operator_id !== undefined
-            ? { foc_operator_id: row.foc_operator_id }
-            : {}),
-          updatedAt: now,
-        },
+        patch,
       });
     }
 
-    if (toUpdate.length > 0) {
+    if (toInsert.length > 0 || toUpdate.length > 0) {
       const knex = ParkingToken.knex();
       await knex.transaction(async (trx) => {
+        if (toInsert.length > 0) {
+          await trx.batchInsert(ParkingToken.tableName, toInsert, 500);
+        }
         for (const u of toUpdate) {
           await trx(ParkingToken.tableName).where('id', u.id).update(u.patch);
         }
       });
     }
 
+    const processed = toUpdate.length + toInsert.length;
     return {
+      inserted: toInsert.length,
       updated: toUpdate.length,
       errored: errors.length,
-      message: `${toUpdate.length} Record(s) checked out and ${errors.length} Record(s) errored`,
+      message: `${processed} Record(s) checked out (${toInsert.length} inserted, ${toUpdate.length} updated) and ${errors.length} Record(s) errored`,
       errors: errors.slice(0, 100),
     };
   }
