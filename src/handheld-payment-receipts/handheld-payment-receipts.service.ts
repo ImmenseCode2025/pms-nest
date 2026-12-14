@@ -602,7 +602,10 @@ export class HandheldPaymentReceiptsService {
     const findOne = await ParkingReceipt.query()
       .whereRaw('LOWER(TRIM(ticketNumber)) = LOWER(?)', [dto.ticketNumber])
       .first();
-    if (findOne?.checkoutDateTime) {
+    if (!findOne) {
+      AppException.badRequest({ message: 'Ticket Number not found' });
+    }
+    if (findOne.checkoutDateTime) {
       AppException.badRequest({ message: 'Ticket is already checked out' });
     }
     let onlinePaymentReferenceUrl = null;
@@ -622,7 +625,7 @@ export class HandheldPaymentReceiptsService {
       }
     }
 
-    const payload = {
+    await ParkingReceipt.query().updateAndFetchById(findOne.id, {
       sourceTicketEase: 1,
       checkoutDateTime: dto.checkoutDateTime,
       vehicleNumber: dto.vehicleNumber,
@@ -638,13 +641,7 @@ export class HandheldPaymentReceiptsService {
       onlinePaymentReference: onlinePaymentReferenceUrl,
       siteId: dto.siteId,
       checkOutOperatorId: dto.checkOutOperatorId || 0,
-    };
-
-    if (findOne) {
-      await ParkingReceipt.query().updateAndFetchById(findOne.id, payload);
-    } else {
-      await ParkingReceipt.query().insertAndFetch(payload);
-    }
+    });
     return true;
   }
 
