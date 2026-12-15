@@ -38,10 +38,18 @@ exports.seed = async function (knex) {
     status: 'completed',
     creationSource: 'manual',
     isDeleted: 0,
+    // Super admin belongs to no site; the column default fails the parking_site FK
+    site: null,
   };
 
-  // Report every NOT NULL column without a default that the row leaves out
   const columns = await knex('user').columnInfo();
+
+  // address is also a FK; send NULL so its default cannot break the insert
+  if (columns.address && columns.address.nullable) {
+    row.address = null;
+  }
+
+  // Report every NOT NULL column without a default that the row leaves out
   const missing = Object.entries(columns)
     .filter(([name, info]) => name !== 'id' && !info.nullable && info.defaultValue === null && !(name in row))
     .map(([name, info]) => `${name} (${info.type})`);
