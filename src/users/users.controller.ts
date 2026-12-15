@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { AuthId } from 'src/core/decorators/auth-id.decorator';
 import { Admin } from 'src/core/guard/admin.decorator';
 import { ResponseHelper } from 'src/core/helper/response.helper';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -24,7 +25,6 @@ export class UsersController {
   }
 
   // Paginated admin/employee list. Body: { search?, access? }, Query: { page, limit }
-  @Admin()
   @Post('paginated')
   async paginated(
     @Body() dto: UsersPaginatedDto,
@@ -59,6 +59,23 @@ export class UsersController {
     try {
       const url = await this.usersService.exportExcel(dto);
       return ResponseHelper.success({ res, data: { url }, message: 'Users Excel generated successfully' });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  // Soft delete (isDeleted = 1). Super admin only; deletes admin/employee users, not yourself.
+  @Admin()
+  @Delete('delete/:id')
+  async delete(
+    @Param('id', ParseIntPipe) id: number,
+    @AuthId() authId: number,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.usersService.delete(id, authId);
+      return ResponseHelper.success({ res, data, message: 'User deleted successfully' });
     } catch (error) {
       return ResponseHelper.error({ res, req, error });
     }

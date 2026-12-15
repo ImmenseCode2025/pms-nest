@@ -335,6 +335,38 @@ export class UsersService {
     return Users.query().insertAndFetch(payload);
   }
 
+  // ─── DELETE USER (admin only) ────────────────────────────────────────────────
+
+  // Soft delete: many tables reference user.id, and isDeleted already blocks
+  // login and every token in JwtAuthGuard.
+  async delete(id: number, authId: number) {
+    const authUser = await Users.query().select('id', 'access').findById(authId);
+    if (authUser?.access !== 'super-admin') {
+      AppException.forbidden({ message: 'Only super admin can delete users' });
+    }
+
+    if (id === authId) {
+      AppException.badRequest({ message: 'You cannot delete your own account' });
+    }
+
+    const user = await Users.query()
+      .findById(id)
+      .where((builder) => {
+        builder.whereNull('isDeleted').orWhere('isDeleted', false);
+      });
+    if (!user) {
+      AppException.notFound({ message: `User #${id} not found` });
+    }
+
+    // Only the users the paginated list shows can be deleted (never super-admin)
+    if (!['admin', 'employee'].includes(user.access)) {
+      AppException.badRequest({ message: 'This user cannot be deleted' });
+    }
+
+    await Users.query().patchAndFetchById(id, { isDeleted: 1 });
+    return { id };
+  }
+
   // Same Fernet scheme AuthService uses to verify passwords
   private encryptPassword(password: string): string {
     const secret = new fernet.Secret(FERNET_KEY);

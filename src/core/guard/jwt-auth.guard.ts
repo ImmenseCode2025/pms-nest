@@ -75,7 +75,7 @@ export class JwtAuthGuard implements CanActivate {
           request['user'] = {
             ...user,
             id: user.id,
-            role: user.access === 'admin' ? UserRole.Admin : UserRole.User,
+            role: ['admin', 'super-admin'].includes(user.access) ? UserRole.Admin : UserRole.User,
           };
           request['userId'] = user.id;
           return true;
