@@ -96,7 +96,7 @@ export class ScoringRulesController {
     }
   }
 
-  @Delete('/:id')
+  @Delete('delete/:id')
   async delete(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: Request,
