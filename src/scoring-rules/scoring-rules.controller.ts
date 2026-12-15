@@ -1,0 +1,116 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { Request, Response } from 'express';
+import { ResponseHelper } from 'src/core/helper/response.helper';
+import { CreateScoringRuleDto } from './dto/create-scoring-rule.dto';
+import { ScoringRulesPaginatedDto } from './dto/scoring-rules-paginated.dto';
+import { UpdateScoringRuleDto } from './dto/update-scoring-rule.dto';
+import { ScoringRulesService } from './scoring-rules.service';
+
+@Controller('api/scoring-rules')
+export class ScoringRulesController {
+  constructor(private readonly scoringRulesService: ScoringRulesService) {}
+
+  @Post('/create')
+  async create(
+    @Body() dto: CreateScoringRuleDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.scoringRulesService.create({ dto });
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Scoring rule created successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  @Post('/paginated')
+  async paginated(
+    @Body() dto: ScoringRulesPaginatedDto,
+    @Query() query: any,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.scoringRulesService.paginated({ dto, query, req });
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Scoring rules retrieved successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  @Get('/detail/:id')
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.scoringRulesService.findOne(id);
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Scoring rule fetched successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  @Patch('/update/:id')
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateScoringRuleDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.scoringRulesService.update(id, dto);
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Scoring rule updated successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  @Delete('/:id')
+  async delete(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.scoringRulesService.delete(id);
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Scoring rule deleted successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+}

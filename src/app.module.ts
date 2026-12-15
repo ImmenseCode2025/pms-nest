@@ -30,6 +30,7 @@ import { CorporatesModule } from './corporates/corporates.module';
 import { PaymentGatewayModule } from './payment-gateway/payment-gateway.module';
 import { UsersModule } from './users/users.module';
 import { HardwareModule } from './hardware/hardware.module';
+import { ScoringRulesModule } from './scoring-rules/scoring-rules.module';
 import { HandheldPaymentReceiptsModule } from './handheld-payment-receipts/handheld-payment-receipts.module';
 import { OperatorsModule } from './operators/operators.module';
 import { ParkingReceiptSummaryModule } from './parking-receipt-summary/parking-receipt-summary.module';
@@ -76,6 +77,7 @@ import { PaymentsModule } from './payments/payments.module';
     DashboardModule,
     PaymentGatewayModule,
     HardwareModule,
+    ScoringRulesModule,
     HandheldPaymentReceiptsModule,
     AppQueueModule,
     AppCacheModule,
