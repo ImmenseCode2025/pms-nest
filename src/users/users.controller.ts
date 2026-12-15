@@ -6,6 +6,7 @@ import { ResponseHelper } from 'src/core/helper/response.helper';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersDropdownDto } from './dto/users-dropdown.dto';
+import { UpdateUserAccessDto } from './dto/update-user-access.dto';
 import { UsersPaginatedDto } from './dto/users-paginated.dto';
 import { UsersService } from './users.service';
 
@@ -79,7 +80,38 @@ export class UsersController {
     }
   }
 
-  // Dropdown list: [{ id, username, access }]. Query: { access? }
+  // Super admin only. Body: { access: 'supervisor' | 'om_lead' | 'project_manager' | 'admin' }
+  @Admin()
+  @Patch('access/:id')
+  async updateAccess(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateUserAccessDto,
+    @AuthId() authId: number,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.usersService.updateAccess(id, dto, authId);
+      return ResponseHelper.success({ res, data, message: 'User access updated successfully' });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  // Assignable roles for the access select: [{ value, label }]
+  @Admin()
+  @Get('roles')
+  async roles(@Req() req: Request, @Res() res: Response) {
+    try {
+      const data = this.usersService.roles();
+      return ResponseHelper.success({ res, data, message: 'Roles fetched successfully' });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  // Dropdown list: [{ id, username, access }].
+  // Query: { access? } e.g. ?access=supervisor | om_lead | project_manager | admin
   @Get('dropdown')
   async dropdown(@Query() dto: UsersDropdownDto, @Req() req: Request, @Res() res: Response) {
     try {

@@ -1,8 +1,9 @@
 import { IsIn, IsOptional } from 'class-validator';
+import { MANAGED_ROLES } from '../user-roles';
 
 export class UsersDropdownDto {
-  // Filter by role; omit for all non-deleted users
+  // Filter by role; omit for every managed role (super-admin is never listed)
   @IsOptional()
-  @IsIn(['admin', 'employee', 'supervisor'])
-  access?: 'admin' | 'employee' | 'supervisor';
+  @IsIn(MANAGED_ROLES)
+  access?: string;
 }

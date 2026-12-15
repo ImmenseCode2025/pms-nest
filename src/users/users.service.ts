@@ -16,6 +16,8 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersDropdownDto } from './dto/users-dropdown.dto';
 import { UsersPaginatedDto } from './dto/users-paginated.dto';
+import { UpdateUserAccessDto } from './dto/update-user-access.dto';
+import { ASSIGNABLE_ROLES, MANAGED_ROLES, ROLE_LABELS, SUPER_ADMIN_ROLE } from './user-roles';
 
 const fernet = require('fernet');
 
@@ -44,6 +46,7 @@ export class UsersService {
   async dropdown(dto: UsersDropdownDto = {}) {
     const query = Users.query()
       .select('id', 'username', 'access')
+      .whereIn('access', MANAGED_ROLES)
       .where((builder) => {
         builder.whereNull('isDeleted').orWhere('isDeleted', false);
       })
@@ -52,6 +55,11 @@ export class UsersService {
       query.where('access', dto.access);
     }
     return await query;
+  }
+
+  // Roles a super admin can assign: [{ value, label }]
+  roles() {
+    return ASSIGNABLE_ROLES.map((value) => ({ value, label: ROLE_LABELS[value] }));
   }
 
   // ─── GET PROFILE ─────────────────────────────────────────────────────────────
@@ -85,8 +93,8 @@ export class UsersService {
   private getUsersFilterQuery(dto: UsersPaginatedDto = {}) {
     const query = Users.query();
 
-    // Only admin / employee accounts that aren't soft-deleted
-    query.whereIn('access', ['admin', 'employee']);
+    // Managed roles only (never super-admin), not soft-deleted
+    query.whereIn('access', MANAGED_ROLES);
     query.where((builder) => {
       builder.whereNull('isDeleted').orWhere('isDeleted', false);
     });
@@ -340,13 +348,37 @@ export class UsersService {
   // Soft delete: many tables reference user.id, and isDeleted already blocks
   // login and every token in JwtAuthGuard.
   async delete(id: number, authId: number) {
-    const authUser = await Users.query().select('id', 'access').findById(authId);
-    if (authUser?.access !== 'super-admin') {
-      AppException.forbidden({ message: 'Only super admin can delete users' });
-    }
+    await this.assertSuperAdmin(authId, 'Only super admin can delete users');
+    await this.findManagedUser(id, authId, 'delete');
 
+    await Users.query().patchAndFetchById(id, { isDeleted: 1 });
+    return { id };
+  }
+
+  // ─── UPDATE ACCESS (super admin only) ────────────────────────────────────────
+
+  async updateAccess(id: number, dto: UpdateUserAccessDto, authId: number) {
+    await this.assertSuperAdmin(authId, 'Only super admin can update user access');
+    await this.findManagedUser(id, authId, 'update');
+
+    return Users.query().patchAndFetchById(id, {
+      access: dto.access,
+      // Same rule as create()
+      user_type: dto.access === 'admin' ? 'Admin' : 'User',
+    });
+  }
+
+  private async assertSuperAdmin(authId: number, message: string) {
+    const authUser = await Users.query().select('id', 'access').findById(authId);
+    if (authUser?.access !== SUPER_ADMIN_ROLE) {
+      AppException.forbidden({ message });
+    }
+  }
+
+  // A non-deleted user of a managed role (never super-admin), other than yourself
+  private async findManagedUser(id: number, authId: number, action: 'delete' | 'update') {
     if (id === authId) {
-      AppException.badRequest({ message: 'You cannot delete your own account' });
+      AppException.badRequest({ message: `You cannot ${action} your own account` });
     }
 
     const user = await Users.query()
@@ -358,13 +390,10 @@ export class UsersService {
       AppException.notFound({ message: `User #${id} not found` });
     }
 
-    // Only the users the paginated list shows can be deleted (never super-admin)
-    if (!['admin', 'employee'].includes(user.access)) {
-      AppException.badRequest({ message: 'This user cannot be deleted' });
+    if (!MANAGED_ROLES.includes(user.access)) {
+      AppException.badRequest({ message: `This user cannot be ${action === 'delete' ? 'deleted' : 'updated'}` });
     }
-
-    await Users.query().patchAndFetchById(id, { isDeleted: 1 });
-    return { id };
+    return user;
   }
 
   // Same Fernet scheme AuthService uses to verify passwords

@@ -12,6 +12,7 @@ import { Customer } from '../orm/entities/customer.entity';
 import { UserAccessToken } from '../orm/entities/user-access-token.entity';
 import { Users } from '../orm/entities/users.entity';
 import { UserRole } from './user-role.enum';
+import { DASHBOARD_ROLES } from 'src/users/user-roles';
 
 const fernet = require('fernet');
 const FERNET_KEY = 'i3vVJAiA2-e6JIBoTBwvmQNmTXvVhbr60p5jOYVRVws=';
@@ -75,7 +76,7 @@ export class JwtAuthGuard implements CanActivate {
           request['user'] = {
             ...user,
             id: user.id,
-            role: ['admin', 'super-admin'].includes(user.access) ? UserRole.Admin : UserRole.User,
+            role: DASHBOARD_ROLES.includes(user.access) ? UserRole.Admin : UserRole.User,
           };
           request['userId'] = user.id;
           return true;
