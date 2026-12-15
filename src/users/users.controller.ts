@@ -41,7 +41,6 @@ export class UsersController {
   }
 
   // Same body as /paginated: { search?, access? }
-  @Admin()
   @Post('export-pdf')
   async exportPdf(@Body() dto: UsersPaginatedDto, @Req() req: Request, @Res() res: Response) {
     try {
@@ -53,7 +52,6 @@ export class UsersController {
   }
 
   // Same body as /paginated: { search?, access? }
-  @Admin()
   @Post('export-excel')
   async exportExcel(@Body() dto: UsersPaginatedDto, @Req() req: Request, @Res() res: Response) {
     try {
