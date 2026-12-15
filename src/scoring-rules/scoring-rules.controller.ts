@@ -59,6 +59,42 @@ export class ScoringRulesController {
     }
   }
 
+  @Post('/export-pdf')
+  async exportPdf(
+    @Body() dto: ScoringRulesPaginatedDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const url = await this.scoringRulesService.exportPdf(dto);
+      return ResponseHelper.success({
+        res,
+        data: { url },
+        message: 'Scoring rules PDF generated successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  @Post('/export-excel')
+  async exportExcel(
+    @Body() dto: ScoringRulesPaginatedDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const url = await this.scoringRulesService.exportExcel(dto);
+      return ResponseHelper.success({
+        res,
+        data: { url },
+        message: 'Scoring rules Excel generated successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
   @Get('/detail/:id')
   async findOne(
     @Param('id', ParseIntPipe) id: number,
