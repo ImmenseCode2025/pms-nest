@@ -313,9 +313,13 @@ export class UsersService {
       AppException.badRequest({ message: 'Email already exists' });
     }
 
-    const site = await ParkingSite.query().findById(dto.site);
-    if (!site) {
-      AppException.notFound({ message: `Parking site #${dto.site} not found` });
+    // Only a supervisor belongs to a site
+    const siteId = dto.access === 'supervisor' ? dto.site : null;
+    if (siteId !== null) {
+      const site = await ParkingSite.query().findById(siteId);
+      if (!site) {
+        AppException.notFound({ message: `Parking site #${siteId} not found` });
+      }
     }
 
     const payload: Record<string, any> = {
@@ -325,7 +329,8 @@ export class UsersService {
       password: this.encryptPassword(dto.password),
       access: dto.access,
       user_type: dto.access === 'admin' ? 'Admin' : 'User',
-      site: dto.site,
+      // Sent as NULL explicitly: the column default fails the parking_site FK
+      site: siteId,
       profile: dto.profile,
       location: dto.location,
       latitude: dto.latitude,

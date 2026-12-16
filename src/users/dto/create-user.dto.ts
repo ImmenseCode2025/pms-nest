@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { IsMatch } from 'src/core/decorators/match.decorator';
 import { ASSIGNABLE_ROLES, AssignableRole } from '../user-roles';
@@ -27,9 +28,11 @@ export class CreateUserDto {
   @IsIn(ASSIGNABLE_ROLES)
   access: AssignableRole;
 
+  // Required for supervisor only; ignored (saved as NULL) for every other role
+  @ValidateIf((o) => o.access === 'supervisor')
   @IsNotEmpty()
   @IsInt()
-  site: number;
+  site?: number;
 
   @IsNotEmpty()
   @IsString()
