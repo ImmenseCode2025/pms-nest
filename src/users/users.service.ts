@@ -326,6 +326,8 @@ export class UsersService {
       username: dto.username,
       email: dto.email,
       contact: dto.contact,
+      // CNIC is no longer collected; placeholder of 15 zeros
+      cnic: '0'.repeat(15),
       password: this.encryptPassword(dto.password),
       access: dto.access,
       user_type: dto.access === 'admin' ? 'Admin' : 'User',
