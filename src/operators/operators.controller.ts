@@ -145,7 +145,8 @@ export class OperatorsController {
   }
 
   // 4a. UPDATE HIERARCHY
-  // Body: { operator_id, supervisor_id?, om_lead_id?, project_manager_id? } (null = unassign)
+  // Body: { operator_id, site_id, supervisor_id, om_lead_id, project_manager_id? }
+  // Also sets operators.site_id
   @Admin()
   @Patch('hierarchy')
   async updateHierarchy(
@@ -179,6 +180,21 @@ export class OperatorsController {
         res,
         data,
         message: 'Operator deleted successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  // 5a. DROPDOWN: [{ id, username, site_id, hierarchy }]
+  @Get('dropdown')
+  async dropdown(@Req() req: Request, @Res() res: Response) {
+    try {
+      const data = await this.operatorsService.dropdown();
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Operators dropdown fetched successfully',
       });
     } catch (error) {
       return ResponseHelper.error({ res, req, error });

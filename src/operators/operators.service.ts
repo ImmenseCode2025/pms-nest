@@ -161,15 +161,20 @@ export class OperatorsService {
 
   // 5a. UPDATE HIERARCHY (creates the row on first save; one row per operator)
   async updateHierarchy(dto: UpdateOperatorHierarchyDto, authId: number) {
-    const operator: any = await this.findOne(dto.operator_id);
+    await this.findOne(dto.operator_id);
+
+    const site = await ParkingSite.query().select('id').findById(dto.site_id);
+    if (!site) {
+      AppException.notFound({ message: `Parking site #${dto.site_id} not found` });
+    }
 
     const payload: Record<string, any> = {
-      site_id: operator.site_id ?? null,
+      site_id: dto.site_id,
       assigned_by: authId,
     };
 
     for (const level of HIERARCHY_LEVELS) {
-      // Left out or null = level not assigned
+      // Left out or null = level not assigned (only project manager is optional)
       const userId = dto[level.field] ?? null;
       if (userId !== null) {
         const user = await Users.query()
@@ -188,21 +193,34 @@ export class OperatorsService {
       payload[level.field] = userId;
     }
 
-    const existing = await OperatorHierarchies.query()
-      .where('operator_id', dto.operator_id)
-      .first();
+    await OperatorHierarchies.transaction(async (trx) => {
+      // Keep the operator's own site in step with its hierarchy
+      await Operator.query(trx).patchAndFetchById(dto.operator_id, { site_id: dto.site_id });
 
-    if (existing) {
-      // The column has no ON UPDATE, so set it here
-      await OperatorHierarchies.query().patchAndFetchById(existing.id, {
-        ...payload,
-        updated_at: OperatorHierarchies.knex().fn.now(),
-      });
-    } else {
-      await OperatorHierarchies.query().insert({ operator_id: dto.operator_id, ...payload });
-    }
+      const existing = await OperatorHierarchies.query(trx)
+        .where('operator_id', dto.operator_id)
+        .first();
+
+      if (existing) {
+        // The column has no ON UPDATE, so set it here
+        await OperatorHierarchies.query(trx).patchAndFetchById(existing.id, {
+          ...payload,
+          updated_at: OperatorHierarchies.knex().fn.now(),
+        });
+      } else {
+        await OperatorHierarchies.query(trx).insert({ operator_id: dto.operator_id, ...payload });
+      }
+    });
 
     return this.findOne(dto.operator_id);
+  }
+
+  // Operators for the hierarchy form: [{ id, username, site_id, hierarchy }]
+  async dropdown() {
+    return Operator.query()
+      .select('id', 'username', 'site_id')
+      .withGraphFetched('hierarchy')
+      .orderBy('username', 'asc');
   }
 
   // 6. DELETE
