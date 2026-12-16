@@ -10,9 +10,23 @@ import { AppException } from 'src/core/exception/app-exception';
 import { GlobalHelper } from 'src/core/helper/global-helper';
 import { ParkingSite } from 'src/core/orm/entities/parking-site.entity';
 import { Operator } from 'src/core/orm/entities/operator.entity';
+import { OperatorHierarchies } from 'src/core/orm/entities/operator-hierarchies.entity';
+import { Users } from 'src/core/orm/entities/users.entity';
+import { UpdateOperatorHierarchyDto } from './dto/update-operator-hierarchy.dto';
 import { CreateOperatorDto } from './dto/create-operator.dto';
 import { OperatorPaginatedDto } from './dto/operator-paginated.dto';
 import { UpdateOperatorDto } from './dto/update-operator.dto';
+
+// operator_hierarchies relations with only id + username of each user
+const HIERARCHY_GRAPH = 'hierarchy.[supervisor(userName), omLead(userName), projectManager(userName)]';
+const userNameModifier = { userName: (builder) => builder.select('id', 'username') };
+
+// Hierarchy level -> the user.access it must have
+const HIERARCHY_LEVELS = [
+  { field: 'supervisor_id', access: 'supervisor', label: 'Supervisor' },
+  { field: 'om_lead_id', access: 'om_lead', label: 'O&M Lead' },
+  { field: 'project_manager_id', access: 'project_manager', label: 'Project Manager' },
+] as const;
 
 @Injectable()
 export class OperatorsService {
@@ -95,7 +109,7 @@ export class OperatorsService {
       });
     }
 
-    query.withGraphFetched('[site, supervisor]');
+    query.withGraphFetched(`[site, supervisor, ${HIERARCHY_GRAPH}]`).modifiers(userNameModifier);
     query.modifyGraph('site', (builder) => {
       builder.select('id', 'name');
     });
@@ -116,7 +130,8 @@ export class OperatorsService {
   async findOne(id: number) {
     const item = await Operator.query()
       .findById(id)
-      .withGraphFetched('[site, supervisor]')
+      .withGraphFetched(`[site, supervisor, ${HIERARCHY_GRAPH}]`)
+      .modifiers(userNameModifier)
       .modifyGraph('site', (builder) => {
         builder.select('id', 'name');
       });
@@ -142,6 +157,52 @@ export class OperatorsService {
       status: dto.status,
     });
     return updated;
+  }
+
+  // 5a. UPDATE HIERARCHY (creates the row on first save; one row per operator)
+  async updateHierarchy(dto: UpdateOperatorHierarchyDto, authId: number) {
+    const operator: any = await this.findOne(dto.operator_id);
+
+    const payload: Record<string, any> = {
+      site_id: operator.site_id ?? null,
+      assigned_by: authId,
+    };
+
+    for (const level of HIERARCHY_LEVELS) {
+      // Left out or null = level not assigned
+      const userId = dto[level.field] ?? null;
+      if (userId !== null) {
+        const user = await Users.query()
+          .select('id', 'access')
+          .findById(userId)
+          .where((builder) => {
+            builder.whereNull('isDeleted').orWhere('isDeleted', false);
+          });
+        if (!user) {
+          AppException.notFound({ message: `${level.label} #${userId} not found` });
+        }
+        if (user.access !== level.access) {
+          AppException.badRequest({ message: `User #${userId} is not a ${level.label}` });
+        }
+      }
+      payload[level.field] = userId;
+    }
+
+    const existing = await OperatorHierarchies.query()
+      .where('operator_id', dto.operator_id)
+      .first();
+
+    if (existing) {
+      // The column has no ON UPDATE, so set it here
+      await OperatorHierarchies.query().patchAndFetchById(existing.id, {
+        ...payload,
+        updated_at: OperatorHierarchies.knex().fn.now(),
+      });
+    } else {
+      await OperatorHierarchies.query().insert({ operator_id: dto.operator_id, ...payload });
+    }
+
+    return this.findOne(dto.operator_id);
   }
 
   // 6. DELETE

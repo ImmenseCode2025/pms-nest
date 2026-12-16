@@ -14,11 +14,13 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthId } from 'src/core/decorators/auth-id.decorator';
+import { Admin } from 'src/core/guard/admin.decorator';
 import { JwtAuthGuard } from 'src/core/guard/jwt-auth.guard';
 import { ResponseHelper } from 'src/core/helper/response.helper';
 import { CreateOperatorDto } from './dto/create-operator.dto';
 import { OperatorPaginatedDto } from './dto/operator-paginated.dto';
 import { UpdateOperatorDto } from './dto/update-operator.dto';
+import { UpdateOperatorHierarchyDto } from './dto/update-operator-hierarchy.dto';
 import { OperatorsService } from './operators.service';
 
 @Controller('api/operators')
@@ -136,6 +138,28 @@ export class OperatorsController {
         res,
         data,
         message: 'Operator updated successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  // 4a. UPDATE HIERARCHY
+  // Body: { operator_id, supervisor_id?, om_lead_id?, project_manager_id? } (null = unassign)
+  @Admin()
+  @Patch('hierarchy')
+  async updateHierarchy(
+    @Body() dto: UpdateOperatorHierarchyDto,
+    @Req() req: Request,
+    @Res() res: Response,
+    @AuthId() authId: number,
+  ) {
+    try {
+      const data = await this.operatorsService.updateHierarchy(dto, authId);
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Operator hierarchy updated successfully',
       });
     } catch (error) {
       return ResponseHelper.error({ res, req, error });

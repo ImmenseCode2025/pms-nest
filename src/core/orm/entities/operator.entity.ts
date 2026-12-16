@@ -1,6 +1,7 @@
 import { Mapping } from '../sql.model';
 import { ParkingSite } from './parking-site.entity';
 import { Users } from './users.entity';
+import { OperatorHierarchies } from './operator-hierarchies.entity';
 
 export class Operator extends Mapping {
   static get tableName() {
@@ -36,6 +37,14 @@ export class Operator extends Mapping {
         join: {
           from: 'operators.supervisor_id',
           to: 'user.id',
+        },
+      },
+      hierarchy: {
+        relation: Mapping.HasOneRelation,
+        modelClass: OperatorHierarchies,
+        join: {
+          from: 'operators.id',
+          to: 'operator_hierarchies.operator_id',
         },
       },
     };
