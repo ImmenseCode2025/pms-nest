@@ -31,7 +31,7 @@ export class Users extends Mapping {
   profile?: string;
   status?: 'incomplete' | 'completed' | 'block' | 'deleted';
   creationDateTime?: Date | string;
-  access?: 'supervisor' | 'om_lead' | 'project_manager' | 'admin' | 'super-admin' | 'employee' | 'master';
+  access?: 'supervisor' | 'om_lead' | 'project_manager' | 'admin' | 'viewer' | 'super-admin' | 'employee' | 'master';
   site?: number;
   creationSource?: 'google' | 'microsoft' | 'facebook' | 'manual';
   user_type?: 'Admin' | 'User' | 'Customer';

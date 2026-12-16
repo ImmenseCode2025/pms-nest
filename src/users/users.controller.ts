@@ -80,7 +80,7 @@ export class UsersController {
     }
   }
 
-  // Super admin only. Body: { access: 'supervisor' | 'om_lead' | 'project_manager' | 'admin' }
+  // Super admin only. Body: { access: 'supervisor' | 'om_lead' | 'project_manager' | 'admin' | 'viewer' }
   @Admin()
   @Patch('access/:id')
   async updateAccess(
@@ -111,7 +111,7 @@ export class UsersController {
   }
 
   // Dropdown list: [{ id, username, access }].
-  // Query: { access? } e.g. ?access=supervisor | om_lead | project_manager | admin
+  // Query: { access? } e.g. ?access=supervisor | om_lead | project_manager | admin | viewer
   @Get('dropdown')
   async dropdown(@Query() dto: UsersDropdownDto, @Req() req: Request, @Res() res: Response) {
     try {

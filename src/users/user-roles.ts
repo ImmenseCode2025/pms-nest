@@ -1,7 +1,7 @@
 // Values of user.access
 
 // Roles a super admin can assign; all of them can log in to the dashboard
-export const ASSIGNABLE_ROLES = ['supervisor', 'om_lead', 'project_manager', 'admin'] as const;
+export const ASSIGNABLE_ROLES = ['supervisor', 'om_lead', 'project_manager', 'admin', 'viewer'] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
 export const SUPER_ADMIN_ROLE = 'super-admin';
@@ -20,6 +20,7 @@ export const ROLE_LABELS: Record<string, string> = {
   om_lead: 'O&M Lead',
   project_manager: 'Project Manager',
   admin: 'Admin',
+  viewer: 'Viewer',
   employee: 'Employee',
   'super-admin': 'Super Admin',
 };
