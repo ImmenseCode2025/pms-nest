@@ -313,11 +313,6 @@ export class UsersService {
       AppException.badRequest({ message: 'Email already exists' });
     }
 
-    const cnicExists = await Users.query().where('cnic', dto.cnic).first();
-    if (cnicExists) {
-      AppException.badRequest({ message: 'CNIC already exists' });
-    }
-
     const site = await ParkingSite.query().findById(dto.site);
     if (!site) {
       AppException.notFound({ message: `Parking site #${dto.site} not found` });
@@ -327,7 +322,6 @@ export class UsersService {
       username: dto.username,
       email: dto.email,
       contact: dto.contact,
-      cnic: dto.cnic,
       password: this.encryptPassword(dto.password),
       access: dto.access,
       user_type: dto.access === 'admin' ? 'Admin' : 'User',

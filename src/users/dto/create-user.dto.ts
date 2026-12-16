@@ -5,10 +5,10 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   MinLength,
 } from 'class-validator';
 import { IsMatch } from 'src/core/decorators/match.decorator';
+import { ASSIGNABLE_ROLES, AssignableRole } from '../user-roles';
 
 export class CreateUserDto {
   @IsNotEmpty()
@@ -24,12 +24,8 @@ export class CreateUserDto {
   contact: string;
 
   @IsNotEmpty()
-  @Matches(/^\d{13}$/, { message: 'CNIC Number must be exactly 13 digits' })
-  cnic: string;
-
-  @IsNotEmpty()
-  @IsIn(['employee', 'admin'])
-  access: 'employee' | 'admin';
+  @IsIn(ASSIGNABLE_ROLES)
+  access: AssignableRole;
 
   @IsNotEmpty()
   @IsInt()
