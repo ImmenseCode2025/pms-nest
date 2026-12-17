@@ -130,7 +130,8 @@ export class GlobalHelper {
     if (moment.isMoment(value)) {
       return value.format(format);
     }
-    const m = moment(value, [
+    // DB connection tz 'Z' hai — utc mein parse karo taake DB wala time hi aaye (server tz se farq na pade)
+    const m = moment.utc(value, [
       moment.ISO_8601,
       'YYYY-MM-DD HH:mm:ss',
       'YYYY-MM-DD HH:mm:ss.SSS',

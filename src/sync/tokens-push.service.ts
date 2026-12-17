@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import moment from 'moment';
 import { LodashHelper } from 'src/core/helper/lodash-helper';
 import { ParkingToken } from 'src/core/orm/entities/parking-token.entity';
 import { PushedToken } from './dto/tokens-push.dto';
@@ -79,7 +80,7 @@ export class TokensPushService {
     const checkIn = toDate(r.check_in_at);
     return {
       syncUuid: r.uuid.toLowerCase(),
-      generatedDateTime: checkIn ?? new Date(),
+      generatedDateTime: checkIn ?? moment().utcOffset(PKT_OFFSET_MINUTES).format(DB_DATETIME),
       localId: toInt(r.local_id),
       tokenNumber: r.token_number ?? '', // live par NOT NULL
       carNo: r.vehicle_number ? String(r.vehicle_number).slice(0, 10) : null, // live carNo varchar(10)
@@ -126,8 +127,16 @@ function toInt(v: any): number | null {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
-function toDate(v: any): Date | null {
+// MySQL mein wahi time jaye jo site server (PG) par Karachi time mein hai.
+// - Z / offset wala ISO ("...05:00:00Z", "...10:00:00+05:00") -> Karachi time mein convert
+// - bina offset ("2026-12-16 10:00:00") -> jaisa aaya waisa hi save
+const PKT_OFFSET_MINUTES = 300;
+const DB_DATETIME = 'YYYY-MM-DD HH:mm:ss';
+const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+function toDate(v: any): string | null {
   if (!v) return null;
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? null : d;
+  const str = String(v).trim();
+  const m = HAS_OFFSET.test(str) ? moment.parseZone(str, moment.ISO_8601).utcOffset(PKT_OFFSET_MINUTES) : moment.utc(str, moment.ISO_8601);
+  return m.isValid() ? m.format(DB_DATETIME) : null;
 }
