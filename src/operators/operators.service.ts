@@ -11,7 +11,6 @@ import { GlobalHelper } from 'src/core/helper/global-helper';
 import { ParkingSite } from 'src/core/orm/entities/parking-site.entity';
 import { Operator } from 'src/core/orm/entities/operator.entity';
 import { OperatorHierarchies } from 'src/core/orm/entities/operator-hierarchies.entity';
-import { OperatorDailyScores } from 'src/core/orm/entities/operator-daily-scores.entity';
 import { Users } from 'src/core/orm/entities/users.entity';
 import { UpdateOperatorHierarchyDto } from './dto/update-operator-hierarchy.dto';
 import { CreateOperatorDto } from './dto/create-operator.dto';
@@ -266,77 +265,24 @@ export class OperatorsService {
       .orderBy('username', 'asc');
   }
 
-  // 5b. PUBLIC LEADERBOARD
-  // Points from operator_daily_scores (written by the nightly score job), summed per operator per site.
-  // Each site gets its own ranking, highest points first; equal points share a rank (1, 1, 3).
-  // Public: only display fields go out — never password / cnic / mobile / email.
+  // 5b. PUBLIC LEADERBOARD — active operators, highest current_score first (only display fields)
   async leaderboard(dto: OperatorLeaderboardDto = {}) {
-    if (dto.from && dto.to && dto.from > dto.to) {
-      AppException.badRequest({ message: 'from must be on or before to' });
-    }
-
-    const countOf = (code: string) =>
-      OperatorDailyScores.raw(
-        `COALESCE(SUM(JSON_EXTRACT(ods.breakdown, '$.${code}.count')), 0) AS ${code.toLowerCase()}_count`,
-      );
-
-    const query = OperatorDailyScores.query()
-      .alias('ods')
-      .join('operators as o', 'o.id', 'ods.operator_id')
-      .leftJoin('parking_site as ps', 'ps.id', 'ods.site_id')
+    const query = Operator.query()
+      .leftJoin('operator_current_scores as ocs', 'ocs.operator_id', 'operators.id')
       .select(
-        'ods.operator_id',
-        'o.username as operator_name',
-        'o.profile_image',
-        'ods.site_id',
-        'ps.name as site_name',
-        OperatorDailyScores.raw('SUM(ods.points) AS points'),
-        countOf('POS_PAYMENT'),
-        countOf('CASH'),
-        countOf('FOC_CARD'),
+        'operators.id',
+        'operators.username',
+        'operators.profile_image',
+        'operators.site_id',
+        Operator.raw('COALESCE(ocs.current_score, 0) AS current_score'),
       )
-      .where('o.status', 'active')
-      .groupBy('ods.operator_id', 'o.username', 'o.profile_image', 'ods.site_id', 'ps.name')
-      .orderBy('ods.site_id', 'asc')
-      .orderBy('points', 'desc')
-      .orderBy('o.username', 'asc');
+      .where('operators.status', 'active')
+      .orderBy('current_score', 'desc')
+      .orderBy('operators.username', 'asc');
 
-    if (dto.site_id) query.where('ods.site_id', Number(dto.site_id));
-    if (dto.from) query.where('ods.score_date', '>=', dto.from);
-    if (dto.to) query.where('ods.score_date', '<=', dto.to);
+    if (dto.site_id) query.where('operators.site_id', Number(dto.site_id));
 
-    const rows: any[] = await query;
-
-    // Rows arrive sorted by site, then points desc -> rank within each site
-    const sites = new Map<number, { site_id: number; site_name: string | null; operators: any[] }>();
-    for (const row of rows) {
-      const siteId = Number(row.site_id);
-      const site = sites.get(siteId) || { site_id: siteId, site_name: row.site_name ?? null, operators: [] };
-      const points = Number(row.points) || 0;
-      const prev = site.operators[site.operators.length - 1];
-      const rank = prev && prev.points === points ? prev.rank : site.operators.length + 1;
-
-      site.operators.push({
-        rank,
-        operator_id: Number(row.operator_id),
-        operator_name: row.operator_name,
-        profile_image: row.profile_image || null,
-        points,
-        pos_count: Number(row.pos_payment_count) || 0,
-        cash_count: Number(row.cash_count) || 0,
-        foc_count: Number(row.foc_card_count) || 0,
-      });
-      sites.set(siteId, site);
-    }
-
-    return {
-      filters: {
-        site_id: dto.site_id ? Number(dto.site_id) : null,
-        from: dto.from || null,
-        to: dto.to || null,
-      },
-      sites: [...sites.values()],
-    };
+    return query;
   }
 
   // 6. DELETE

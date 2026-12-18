@@ -204,8 +204,8 @@ export class OperatorsController {
     }
   }
 
-  // 5b. PUBLIC LEADERBOARD — site wise, highest points first (no login)
-  // Query: ?site_id=&from=YYYY-MM-DD&to=YYYY-MM-DD (all optional)
+  // 5b. PUBLIC LEADERBOARD — operator_current_scores, site wise, highest points first (no login)
+  // Query: ?site_id= (optional)
   @Public()
   @Get('leaderboard')
   async leaderboard(

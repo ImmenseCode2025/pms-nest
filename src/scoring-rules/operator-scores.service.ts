@@ -44,7 +44,10 @@ export class OperatorScoresService {
    * - Tokens checked out on that day, grouped by operator + site + payment method
    * - points = count × active scoring rule points
    * - That day's operator_daily_scores rows are replaced, so running it again is safe
-   * - operator_current_scores.current_score = SUM(points) of all days and sites
+   * - operator_current_scores: row created if missing, else updated.
+   *   current_score = SUM(points) of the CURRENT month (Pakistan time), all sites.
+   *   So it starts again from 0 every month: the run at 12:00 AM on the 1st scores the
+   *   last day of the old month, and the new month has no rows yet -> everyone is 0.
    */
   async runDailyScores(date?: string) {
     const scoreDate = date || moment().utcOffset(PKT_OFFSET_MINUTES).subtract(1, 'day').format(DATE_FORMAT);
@@ -53,6 +56,7 @@ export class OperatorScoresService {
     }
     const dayStart = `${scoreDate} 00:00:00`;
     const nextDayStart = `${moment(scoreDate, DATE_FORMAT).add(1, 'day').format(DATE_FORMAT)} 00:00:00`;
+    const monthStart = moment().utcOffset(PKT_OFFSET_MINUTES).startOf('month').format(DATE_FORMAT);
 
     // paymentMethod id -> the active rule that scores it
     const rules = await ScoringRules.query()
@@ -123,19 +127,26 @@ export class OperatorScoresService {
         await trx.batchInsert(OperatorDailyScores.tableName, dailyRows, 500);
       }
 
-      // current_score = total of all days
+      // Create or update each operator's row: current_score = this month's total
       await trx.raw(
         `INSERT INTO operator_current_scores (operator_id, current_score)
          SELECT t.operator_id, t.total
-         FROM (SELECT operator_id, SUM(points) AS total FROM operator_daily_scores GROUP BY operator_id) AS t
+         FROM (
+           SELECT operator_id, SUM(points) AS total
+           FROM operator_daily_scores
+           WHERE score_date >= ?
+           GROUP BY operator_id
+         ) AS t
          ON DUPLICATE KEY UPDATE current_score = t.total, updated_at = NOW()`,
+        [monthStart],
       );
-      // Operators left with no daily rows at all go back to 0
+      // No points this month (e.g. a new month just started) -> 0
       await trx.raw(
         `UPDATE operator_current_scores
          SET current_score = 0, updated_at = NOW()
          WHERE current_score <> 0
-           AND operator_id NOT IN (SELECT operator_id FROM operator_daily_scores)`,
+           AND operator_id NOT IN (SELECT operator_id FROM operator_daily_scores WHERE score_date >= ?)`,
+        [monthStart],
       );
     });
 
