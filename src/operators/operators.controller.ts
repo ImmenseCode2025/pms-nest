@@ -16,8 +16,10 @@ import { Request, Response } from 'express';
 import { AuthId } from 'src/core/decorators/auth-id.decorator';
 import { Admin } from 'src/core/guard/admin.decorator';
 import { JwtAuthGuard } from 'src/core/guard/jwt-auth.guard';
+import { Public } from 'src/core/guard/public.decorator';
 import { ResponseHelper } from 'src/core/helper/response.helper';
 import { CreateOperatorDto } from './dto/create-operator.dto';
+import { OperatorLeaderboardDto } from './dto/operator-leaderboard.dto';
 import { OperatorPaginatedDto } from './dto/operator-paginated.dto';
 import { UpdateOperatorDto } from './dto/update-operator.dto';
 import { UpdateOperatorHierarchyDto } from './dto/update-operator-hierarchy.dto';
@@ -196,6 +198,27 @@ export class OperatorsController {
         res,
         data,
         message: 'Operators dropdown fetched successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
+
+  // 5b. PUBLIC LEADERBOARD — site wise, highest points first (no login)
+  // Query: ?site_id=&from=YYYY-MM-DD&to=YYYY-MM-DD (all optional)
+  @Public()
+  @Get('leaderboard')
+  async leaderboard(
+    @Query() dto: OperatorLeaderboardDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.operatorsService.leaderboard(dto);
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Operators leaderboard fetched successfully',
       });
     } catch (error) {
       return ResponseHelper.error({ res, req, error });
