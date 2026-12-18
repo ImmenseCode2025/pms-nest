@@ -29,7 +29,10 @@ const UPDATABLE = [
   'checkOutOperatorId',
 ];
 
-const INSERT_COLUMNS = [...INSERT_ONLY, ...UPDATABLE, 'syncVersion'];
+// Apna merge rule hai (upsert mein dekho) — UPDATABLE mein nahi
+const PAYMENT_OPERATOR = 'payment_operator_id';
+
+const INSERT_COLUMNS = [...INSERT_ONLY, ...UPDATABLE, PAYMENT_OPERATOR, 'syncVersion'];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -78,6 +81,8 @@ export class TokensPushService {
   private toRow(siteId: number, r: PushedToken): Record<string, any> {
     const completed = r.status === 'COMPLETED';
     const checkIn = toDate(r.check_in_at);
+    const paymentMethod = toInt(r.payment_method_id);
+    const checkInOperatorId = toInt(r.check_in_operator_id);
     return {
       syncUuid: r.uuid.toLowerCase(),
       generatedDateTime: checkIn ?? moment().utcOffset(PKT_OFFSET_MINUTES).format(DB_DATETIME),
@@ -86,14 +91,18 @@ export class TokensPushService {
       carNo: r.vehicle_number ? String(r.vehicle_number).slice(0, 10) : null, // live carNo varchar(10)
       site: siteId,
       vehicleType: toInt(r.vehicle_type_id),
-      paymentMethod: toInt(r.payment_method_id),
+      paymentMethod,
       checkInDateTime: checkIn,
       checkOutDateTime: toDate(r.check_out_at),
       status: completed ? 'expired' : 'active',
       isExited: completed ? 1 : 0,
       amount: isBlank(r.amount) ? null : Number(r.amount),
-      checkInOperatorId: toInt(r.check_in_operator_id),
+      checkInOperatorId,
       checkOutOperatorId: toInt(r.check_out_operator_id),
+      // Site server bheje to wahi. Warna: gaari abhi andar hai aur payment ho chuki -> entry par li (check-in operator).
+      // Exit ke baad wala case upsert khud nikalta hai (pehle unpaid tha, ab paid -> check-out operator).
+      // Site server par 0 = "set nahi" (payment_operator_id aur payment_method_id dono mein)
+      payment_operator_id: toInt(r.payment_operator_id) || (!completed && paymentMethod ? checkInOperatorId : 0) || 0,
       syncVersion: Number(r.version),
     };
   }
@@ -107,7 +116,15 @@ export class TokensPushService {
     const bindings = rows.flatMap((r) => INSERT_COLUMNS.map((c) => r[c] ?? null));
 
     const newer = 'new.`syncVersion` > COALESCE(parking_token.`syncVersion`, 0)';
-    const sets = UPDATABLE.map((c) => `\`${c}\` = IF(${newer}, new.\`${c}\`, parking_token.\`${c}\`)`);
+    // payment_operator_id SAB SE PEHLE — yeh parking_token.paymentMethod ki PURANI value dekhta hai
+    // (pehle unpaid tha aur ab paid aaya -> payment exit par hui -> check-out operator)
+    const exitPayment =
+      'IF(COALESCE(parking_token.`paymentMethod`, 0) = 0 AND COALESCE(new.`paymentMethod`, 0) <> 0, new.`checkOutOperatorId`, NULL)';
+    const sets = [
+      // 0 = set nahi (column default) — is liye NULLIF, warna COALESCE 0 par hi ruk jata
+      `\`${PAYMENT_OPERATOR}\` = IF(${newer}, COALESCE(NULLIF(new.\`${PAYMENT_OPERATOR}\`, 0), NULLIF(parking_token.\`${PAYMENT_OPERATOR}\`, 0), ${exitPayment}, 0), parking_token.\`${PAYMENT_OPERATOR}\`)`,
+      ...UPDATABLE.map((c) => `\`${c}\` = IF(${newer}, new.\`${c}\`, parking_token.\`${c}\`)`),
+    ];
     sets.push('`syncVersion` = GREATEST(COALESCE(parking_token.`syncVersion`, 0), new.`syncVersion`)');
 
     await ParkingToken.knex().raw(

@@ -175,6 +175,10 @@ export class HandheldParkingTokenService {
       generatedDateTime: now,
       amount: dto.amount,
       checkInOperatorId: dto.checkInOperatorId,
+      // Paid at entry -> the check-in operator took the payment
+      payment_operator_id: this.toNumberOrNull(this.cleanString(dto.paymentMethod))
+        ? this.toNumberOrNull(this.cleanString(dto.checkInOperatorId)) || 0
+        : 0,
     });
     return inserted;
   }
@@ -195,6 +199,10 @@ export class HandheldParkingTokenService {
       updatedAt: now,
     };
     if (dto.paymentMethod) payload.paymentMethod = Number(dto.paymentMethod);
+    // Unpaid at entry (or token unknown) and paid now -> the check-out operator took the payment
+    if (Number(dto.paymentMethod) && !token?.paymentMethod) {
+      payload.payment_operator_id = Number(dto.checkOutOperatorId);
+    }
     if (dto.amount) payload.amount = Number(dto.amount);
     if (dto?.pos_id) payload.pos_id = Number(dto.pos_id);
     if (dto?.foc_operator_id) {
@@ -346,7 +354,12 @@ export class HandheldParkingTokenService {
             checkInDateTime: row.checkInDateTime,
             checkInOperatorId: row.checkInOperatorId,
             ...(!existing.isExited || existing.paymentMethod == null
-              ? { paymentMethod: row.paymentMethod }
+              ? {
+                  paymentMethod: row.paymentMethod,
+                  // Paid at entry -> the check-in operator took the payment
+                  payment_operator_id:
+                    row.paymentMethod != null ? row.checkInOperatorId : 0,
+                }
               : {}),
             ...(!existing.isExited || existing.amount == null
               ? { amount: row.amount }
@@ -366,6 +379,8 @@ export class HandheldParkingTokenService {
         paymentMethod: row.paymentMethod,
         checkInDateTime: row.checkInDateTime,
         checkInOperatorId: row.checkInOperatorId,
+        payment_operator_id:
+          row.paymentMethod != null ? row.checkInOperatorId : 0,
         amount: row.amount,
         status: 'active',
         tokenType: TokenTypeEnum.Handheld,
@@ -518,6 +533,12 @@ export class HandheldParkingTokenService {
       };
 
       const existing = existingMap.get(key);
+
+      // Unpaid at entry (or token unknown) and paid now -> the check-out operator took the payment
+      if (row.paymentMethod && !existing?.paymentMethod) {
+        (patch as any).payment_operator_id = row.checkOutOperatorId;
+      }
+
       if (!existing) {
         toInsert.push({
           ...patch,

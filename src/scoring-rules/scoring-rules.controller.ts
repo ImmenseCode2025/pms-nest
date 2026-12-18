@@ -14,13 +14,38 @@ import {
 import { Request, Response } from 'express';
 import { ResponseHelper } from 'src/core/helper/response.helper';
 import { CreateScoringRuleDto } from './dto/create-scoring-rule.dto';
+import { RunDailyScoresDto } from './dto/run-daily-scores.dto';
 import { ScoringRulesPaginatedDto } from './dto/scoring-rules-paginated.dto';
 import { UpdateScoringRuleDto } from './dto/update-scoring-rule.dto';
+import { OperatorScoresService } from './operator-scores.service';
 import { ScoringRulesService } from './scoring-rules.service';
 
 @Controller('api/scoring-rules')
 export class ScoringRulesController {
-  constructor(private readonly scoringRulesService: ScoringRulesService) {}
+  constructor(
+    private readonly scoringRulesService: ScoringRulesService,
+    private readonly operatorScoresService: OperatorScoresService,
+  ) {}
+
+  // Runs the same function as the nightly operator-scores cron (for testing).
+  // Body: { date?: 'YYYY-MM-DD' } — left out = yesterday
+  @Post('/run-daily-scores')
+  async runDailyScores(
+    @Body() dto: RunDailyScoresDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.operatorScoresService.runDailyScores(dto.date);
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Operator daily scores calculated successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
 
   @Post('/create')
   async create(

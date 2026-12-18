@@ -11,6 +11,7 @@ export interface PushedToken {
   payment_method_id: number | null;
   check_in_operator_id: number | null;
   check_out_operator_id: number | null;
+  payment_operator_id?: number | null; // jis operator ne payment li (entry ya exit par)
   check_in_at: string | null; // ISO (UTC)
   check_out_at: string | null; // ISO (UTC)
   amount: number | string | null;
