@@ -29,4 +29,11 @@ export class CreateOperatorDto {
   @IsOptional()
   profile_image?: string;
 
+  // Hierarchy (operator_hierarchies). Sent together with the operator so one
+  // request saves both. Left out entirely = hierarchy is not touched.
+  @IsOptional()
+  om_lead_id?: number | null;
+
+  @IsOptional()
+  project_manager_id?: number | null;
 }

@@ -34,9 +34,10 @@ export class OperatorsController {
     @Body() dto: CreateOperatorDto,
     @Req() req: Request,
     @Res() res: Response,
+    @AuthId() authId: number,
   ) {
     try {
-      const data = await this.operatorsService.create(dto);
+      const data = await this.operatorsService.create(dto, authId);
       return ResponseHelper.success({
         res,
         data,

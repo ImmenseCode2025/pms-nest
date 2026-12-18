@@ -68,19 +68,28 @@ export class OperatorsService {
     return candidates[randomIndex];
   }
 
-  // 2. CREATE
-  async create(dto: CreateOperatorDto) {
-    const item = await Operator.query().insertAndFetch({
-      site_id: dto.site_id,
-      supervisor_id: dto.supervisor_id,
-      username: dto.username,
-      mobile: dto.mobile,
-      email: dto.email,
-      cnic: dto.cnic,
-      password: dto.password,
-      profile_image: dto.profile_image,
+  // 2. CREATE (operator + its hierarchy in one transaction)
+  async create(dto: CreateOperatorDto, authId?: number) {
+    const hierarchy = this.hasHierarchy(dto)
+      ? await this.buildHierarchyPayload(dto, authId)
+      : null;
+
+    const id = await Operator.transaction(async (trx) => {
+      const item = await Operator.query(trx).insertAndFetch({
+        site_id: dto.site_id,
+        supervisor_id: dto.supervisor_id,
+        username: dto.username,
+        mobile: dto.mobile,
+        email: dto.email,
+        cnic: dto.cnic,
+        password: dto.password,
+        profile_image: dto.profile_image,
+      });
+      if (hierarchy) await this.saveHierarchy(trx, item.id, hierarchy);
+      return item.id;
     });
-    return item;
+
+    return this.findOne(id);
   }
 
   private getOperatorsFilterQuery(dto: OperatorPaginatedDto = {}) {
@@ -142,27 +151,61 @@ export class OperatorsService {
     return item;
   }
 
-  // 5. UPDATE
+  // 5. UPDATE (operator + its hierarchy in one transaction)
   async update(dto: UpdateOperatorDto, authId?: number) {
     await this.findOne(dto.id);
-    const updated = await Operator.query().patchAndFetchById(dto.id, {
-      site_id: dto.site_id,
-      supervisor_id: dto.supervisor_id,
-      username: dto.username,
-      mobile: dto.mobile,
-      email: dto.email,
-      cnic: dto.cnic,
-      password: dto.password,
-      profile_image: dto.profile_image,
-      status: dto.status,
+    const hierarchy = this.hasHierarchy(dto)
+      ? await this.buildHierarchyPayload(dto, authId)
+      : null;
+
+    await Operator.transaction(async (trx) => {
+      await Operator.query(trx).patchAndFetchById(dto.id, {
+        site_id: dto.site_id,
+        supervisor_id: dto.supervisor_id,
+        username: dto.username,
+        mobile: dto.mobile,
+        email: dto.email,
+        cnic: dto.cnic,
+        password: dto.password,
+        profile_image: dto.profile_image,
+        status: dto.status,
+      });
+      if (hierarchy) await this.saveHierarchy(trx, dto.id, hierarchy);
     });
-    return updated;
+
+    return this.findOne(dto.id);
   }
 
-  // 5a. UPDATE HIERARCHY (creates the row on first save; one row per operator)
+  // 5a. UPDATE HIERARCHY ONLY (kept for older clients; the web form now sends
+  // the hierarchy with operators/create and operators/update)
   async updateHierarchy(dto: UpdateOperatorHierarchyDto, authId: number) {
     await this.findOne(dto.operator_id);
+    const hierarchy = await this.buildHierarchyPayload(dto, authId);
 
+    await OperatorHierarchies.transaction(async (trx) => {
+      // Keep the operator's own site in step with its hierarchy
+      await Operator.query(trx).patchAndFetchById(dto.operator_id, { site_id: dto.site_id });
+      await this.saveHierarchy(trx, dto.operator_id, hierarchy);
+    });
+
+    return this.findOne(dto.operator_id);
+  }
+
+  // The create/update body carries hierarchy only when om_lead_id is sent
+  private hasHierarchy(dto: { om_lead_id?: number | null }) {
+    return dto.om_lead_id !== undefined;
+  }
+
+  // Checks the site and that each level's user has the right access
+  private async buildHierarchyPayload(
+    dto: {
+      site_id: number;
+      supervisor_id?: number | null;
+      om_lead_id?: number | null;
+      project_manager_id?: number | null;
+    },
+    authId?: number,
+  ) {
     const site = await ParkingSite.query().select('id').findById(dto.site_id);
     if (!site) {
       AppException.notFound({ message: `Parking site #${dto.site_id} not found` });
@@ -170,11 +213,11 @@ export class OperatorsService {
 
     const payload: Record<string, any> = {
       site_id: dto.site_id,
-      assigned_by: authId,
+      assigned_by: authId ?? null,
     };
 
     for (const level of HIERARCHY_LEVELS) {
-      // Left out or null = level not assigned (only project manager is optional)
+      // Left out or null = level not assigned
       const userId = dto[level.field] ?? null;
       if (userId !== null) {
         const user = await Users.query()
@@ -193,26 +236,24 @@ export class OperatorsService {
       payload[level.field] = userId;
     }
 
-    await OperatorHierarchies.transaction(async (trx) => {
-      // Keep the operator's own site in step with its hierarchy
-      await Operator.query(trx).patchAndFetchById(dto.operator_id, { site_id: dto.site_id });
+    return payload;
+  }
 
-      const existing = await OperatorHierarchies.query(trx)
-        .where('operator_id', dto.operator_id)
-        .first();
+  // Creates the row on first save; one row per operator
+  private async saveHierarchy(trx, operatorId: number, payload: Record<string, any>) {
+    const existing = await OperatorHierarchies.query(trx)
+      .where('operator_id', operatorId)
+      .first();
 
-      if (existing) {
-        // The column has no ON UPDATE, so set it here
-        await OperatorHierarchies.query(trx).patchAndFetchById(existing.id, {
-          ...payload,
-          updated_at: OperatorHierarchies.knex().fn.now(),
-        });
-      } else {
-        await OperatorHierarchies.query(trx).insert({ operator_id: dto.operator_id, ...payload });
-      }
-    });
-
-    return this.findOne(dto.operator_id);
+    if (existing) {
+      // The column has no ON UPDATE, so set it here
+      await OperatorHierarchies.query(trx).patchAndFetchById(existing.id, {
+        ...payload,
+        updated_at: OperatorHierarchies.knex().fn.now(),
+      });
+    } else {
+      await OperatorHierarchies.query(trx).insert({ operator_id: operatorId, ...payload });
+    }
   }
 
   // Operators for the hierarchy form: [{ id, username, site_id, hierarchy }]
