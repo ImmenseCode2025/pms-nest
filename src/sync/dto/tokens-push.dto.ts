@@ -16,6 +16,7 @@ export interface PushedToken {
   check_out_at: string | null; // ISO (UTC)
   amount: number | string | null;
   status: 'INSIDE' | 'COMPLETED' | null;
+  token_type?: string | null; // 'ticketMachine' | 'handheld' — purana site server na bheje to ticketMachine
 }
 
 export class TokensPushDto {

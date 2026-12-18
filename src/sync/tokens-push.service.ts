@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import moment from 'moment';
+import { TokenTypeEnum } from 'src/core/helper/enum/global.enum';
 import { LodashHelper } from 'src/core/helper/lodash-helper';
 import { ParkingToken } from 'src/core/orm/entities/parking-token.entity';
 import { PushedToken } from './dto/tokens-push.dto';
@@ -10,7 +11,7 @@ export interface TokensPushResult {
 }
 
 // Sirf insert par — baad mein nahi badalte
-const INSERT_ONLY = ['syncUuid', 'generatedDateTime'];
+const INSERT_ONLY = ['syncUuid', 'generatedDateTime', 'tokenType'];
 
 // Insert + (naya version ho to) update
 const UPDATABLE = [
@@ -103,6 +104,8 @@ export class TokensPushService {
       // Exit ke baad wala case upsert khud nikalta hai (pehle unpaid tha, ab paid -> check-out operator).
       // Site server par 0 = "set nahi" (payment_operator_id aur payment_method_id dono mein)
       payment_operator_id: toInt(r.payment_operator_id) || (!completed && paymentMethod ? checkInOperatorId : 0) || 0,
+      // Handheld k ticket handheld mein, baaki sab ticketMachine
+      tokenType: r.token_type === TokenTypeEnum.Handheld ? TokenTypeEnum.Handheld : TokenTypeEnum.TicketMachine,
       syncVersion: Number(r.version),
     };
   }
