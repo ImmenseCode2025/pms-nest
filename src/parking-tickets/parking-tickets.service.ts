@@ -109,13 +109,7 @@ export class ParkingTicketsService {
     }
 
     if (deviceType) {
-      const formattedDevice =
-        deviceType.toLowerCase() === 'system'
-          ? 'System'
-          : deviceType.toLowerCase() === 'handheld'
-            ? 'Handheld'
-            : deviceType;
-      filters.push({ label: 'Device Type', value: formattedDevice });
+      filters.push({ label: 'Device Type', value: this.formatDeviceType(deviceType) });
     }
     if (startDate) filters.push({ label: 'From Date', value: startDate });
     if (endDate) filters.push({ label: 'To Date', value: endDate });
@@ -224,13 +218,7 @@ export class ParkingTicketsService {
     }
 
     if (deviceType) {
-      const formattedDevice =
-        deviceType.toLowerCase() === 'system'
-          ? 'System'
-          : deviceType.toLowerCase() === 'handheld'
-            ? 'Handheld'
-            : deviceType;
-      filters.push({ label: 'Device Type', value: formattedDevice });
+      filters.push({ label: 'Device Type', value: this.formatDeviceType(deviceType) });
     }
     if (startDate) filters.push({ label: 'From Date', value: startDate });
     if (endDate) filters.push({ label: 'To Date', value: endDate });
@@ -446,5 +434,13 @@ export class ParkingTicketsService {
     const htmlTemplate = fs.readFileSync(fullPath, 'utf8');
     const compiledTemplate = handlebars.compile(htmlTemplate);
     return compiledTemplate(data);
+  }
+
+  private formatDeviceType(deviceType: string): string {
+    const normalized = deviceType.toLowerCase();
+    if (normalized === 'ticketmachine') return 'Ticket Machine';
+    if (normalized === 'system') return 'System';
+    if (normalized === 'handheld') return 'Handheld';
+    return deviceType;
   }
 }
