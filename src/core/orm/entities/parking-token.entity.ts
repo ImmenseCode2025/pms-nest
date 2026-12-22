@@ -28,7 +28,6 @@ export class ParkingToken extends Mapping {
   carNo?: string;
   isExited?: boolean | number;
   updatedAt?: Date | string;
-  // Site server push (realpark local tokens) — sab nullable
   syncUuid?: string | null;
   syncVersion?: number | null;
   localId?: number | null;
@@ -37,7 +36,6 @@ export class ParkingToken extends Mapping {
   checkOutOperatorId?: number | null;
   pos_id?: number | null;
   foc_operator_id?: number | null;
-  // Operator who actually took the payment (entry or exit) — used for operator scores
   payment_operator_id?: number | null;
 
     static get relationMappings() {

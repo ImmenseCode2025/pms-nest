@@ -41,87 +41,52 @@ BEGIN
     END IF;
 
     -- =========================================================================
-    -- Complete Filtered Rows for Export Reports (All matching records)
+    -- Complete Filtered Rows for Export Reports (PDF & Excel) - single table: parking_token
     -- =========================================================================
-    SELECT * FROM (
-        (
-            -- System Tokens
-            SELECT 
-                pt.id AS id,
-                'System' AS source,
-                pt.tokenNumber AS slip_number,
-                pt.carNo AS vehicle_number,
-                ps.id AS site_id,
-                ps.name AS site_name,
-                vt.id AS vehicle_type_id,
-                vt.name AS vehicle_type,
-                CASE 
-                    WHEN COALESCE(pt.paymentMethod, 0) = 14 THEN 0.00 
-                    ELSE COALESCE(pp.amount, 0.00) 
-                END AS amount,
-                pt.checkInDateTime AS check_in_date_time,
-                pt.checkOutDateTime AS check_out_date_time,
-                pt.status AS status,
-                pm.name AS payment_method,
-                NULL AS operator_name,
-                NULL AS handheld_device
-            FROM parking_token pt
-            INNER JOIN parking_site ps ON pt.site = ps.id
-            LEFT JOIN vehicle_type vt ON vt.id = pt.vehicleType
-            LEFT JOIN parking_price pp ON pp.vehicleType = pt.vehicleType AND pp.siteId = pt.site
-            LEFT JOIN payment_method pm ON pm.id = pt.paymentMethod
-            WHERE (v_device IS NULL OR v_device = 'system')
-              AND (p_site_id IS NULL OR pt.site = p_site_id)
-              AND (p_vehicle_type IS NULL OR pt.vehicleType = p_vehicle_type)
-              AND (v_start IS NULL OR pt.checkInDateTime >= v_start)
-              AND (v_end   IS NULL OR pt.checkInDateTime <= v_end)
-              AND (v_search IS NULL
-                   OR pt.tokenNumber LIKE v_search
-                   OR pt.carNo       LIKE v_search
-                   OR ps.name        LIKE v_search
-                   OR vt.name        LIKE v_search)
-        )
-        UNION ALL
-        (
-            -- Handheld Receipts
-            SELECT 
-                pr.id AS id,
-                'Handheld' AS source,
-                COALESCE(pr.ticketNumber, CONCAT('REC-', pr.id)) AS slip_number,
-                pr.vehicleNumber AS vehicle_number,
-                ps.id AS site_id,
-                ps.name AS site_name,
-                vt.id AS vehicle_type_id,
-                vt.name AS vehicle_type,
-                CASE 
-                    WHEN COALESCE(pr.paymentMethod, 0) = 14 THEN 0.00 
-                    ELSE COALESCE(pp.amount, 0.00) 
-                END AS amount,
-                pr.creationDate AS check_in_date_time,
-                pr.checkOutDateTime AS check_out_date_time,
-                CASE WHEN pr.checkOutDateTime IS NULL THEN 'Active' ELSE 'Expired' END AS status,
-                pm.name AS payment_method,
-                op.username AS operator_name,
-                pr.deviceId AS handheld_device
-            FROM parking_receipt pr
-            INNER JOIN parking_site ps ON pr.siteId = ps.id
-            LEFT JOIN vehicle_type vt ON vt.id = pr.vehicleType
-            LEFT JOIN parking_price pp ON pp.vehicleType = pr.vehicleType AND pp.siteId = ps.id
-            LEFT JOIN payment_method pm ON pm.id = pr.paymentMethod
-            LEFT JOIN operators op ON op.id = pr.checkInOperatorId
-            WHERE (v_device IS NULL OR v_device = 'handheld')
-              AND (p_site_id IS NULL OR pr.siteId = p_site_id)
-              AND (p_vehicle_type IS NULL OR pr.vehicleType = p_vehicle_type)
-              AND (v_start IS NULL OR pr.creationDate >= v_start)
-              AND (v_end   IS NULL OR pr.creationDate <= v_end)
-              AND (v_search IS NULL
-                   OR pr.ticketNumber  LIKE v_search
-                   OR pr.vehicleNumber LIKE v_search
-                   OR ps.name          LIKE v_search
-                   OR vt.name          LIKE v_search)
-        )
-    ) AS combined
-    ORDER BY check_in_date_time DESC;
+    SELECT
+        pt.id AS id,
+        CASE WHEN pt.tokenType = 'handheld' THEN 'Handheld' ELSE 'System' END AS source,
+        COALESCE(pt.tokenNumber, CONCAT('REC-', pt.id)) AS slip_number,
+        pt.carNo AS vehicle_number,
+        ps.id AS site_id,
+        ps.name AS site_name,
+        vt.id AS vehicle_type_id,
+        vt.name AS vehicle_type,
+        CASE
+            WHEN COALESCE(pt.paymentMethod, 0) = 14 THEN 0.00
+            ELSE COALESCE(pt.amount, pp.amount, 0.00)
+        END AS amount,
+        pt.checkInDateTime AS check_in_date_time,
+        pt.checkOutDateTime AS check_out_date_time,
+        pt.status AS status,
+        pm.name AS payment_method,
+        op.username AS operator_name,
+        CASE
+            WHEN pt.tokenType = 'handheld' THEN hw.ipOrApi
+            ELSE NULL
+        END AS handheld_device
+    FROM parking_token pt
+    INNER JOIN parking_site ps ON pt.site = ps.id
+    LEFT JOIN vehicle_type vt ON vt.id = pt.vehicleType
+    LEFT JOIN parking_price pp ON pp.vehicleType = pt.vehicleType AND pp.siteId = pt.site
+    LEFT JOIN payment_method pm ON pm.id = pt.paymentMethod
+    LEFT JOIN operators op ON op.id = pt.checkInOperatorId
+    LEFT JOIN hardware hw ON hw.id = pt.hardware
+    WHERE (
+            v_device IS NULL
+            OR (v_device = 'handheld' AND pt.tokenType = 'handheld')
+            OR (v_device = 'system' AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
+          )
+      AND (p_site_id IS NULL OR pt.site = p_site_id)
+      AND (p_vehicle_type IS NULL OR pt.vehicleType = p_vehicle_type)
+      AND (v_start IS NULL OR pt.checkInDateTime >= v_start)
+      AND (v_end   IS NULL OR pt.checkInDateTime <= v_end)
+      AND (v_search IS NULL
+           OR pt.tokenNumber LIKE v_search
+           OR pt.carNo       LIKE v_search
+           OR ps.name        LIKE v_search
+           OR vt.name        LIKE v_search)
+    ORDER BY pt.checkInDateTime DESC;
 
 END $$
 
