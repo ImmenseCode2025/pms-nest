@@ -11,14 +11,8 @@ export class CorporateCards extends Mapping {
 
   id?: number;
   corporate?: number;
-  requestId?: string;
   status?: 'pending' | 'approved' | 'rejected';
-  cardStatus?: 'active' | 'inactive' | 'revoked';
-  requestDate?: Date | string;
-  approvalRemarks?: string;
   vehicleNumber?: string;
-  approvedBy?: number;
-  approvedDate?: Date | string;
   createdAt?: Date | string;
   updatedAt?: Date | string;
   vehicleType?: number;
@@ -29,8 +23,6 @@ export class CorporateCards extends Mapping {
   vehicleModel?: string;
   designation?: string;
   dob?: Date | string;
-  otpCode?: string;
-  otpExpired?: Date | string;
   customer?: number;
   site_id?: number;
   static get relationMappings() {
