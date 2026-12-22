@@ -159,7 +159,6 @@ export class HandheldParkingTokenService {
     return existingMap;
   }
   async create(dto: CreateHandheldParkingTokenDto) {
-    const now = moment().format('YYYY-MM-DD HH:mm:ss');
     const inserted = await ParkingToken.query().insertAndFetch({
       tokenNumber: dto.tokenNumber,
       checkInDateTime: dto.checkInDateTime,
@@ -171,8 +170,6 @@ export class HandheldParkingTokenService {
       tokenType: TokenTypeEnum.Handheld,
       carNo: dto.carNo,
       isExited: false,
-      updatedAt: now,
-      generatedDateTime: now,
       amount: dto.amount,
       checkInOperatorId: dto.checkInOperatorId,
       // Paid at entry -> the check-in operator took the payment
@@ -191,12 +188,10 @@ export class HandheldParkingTokenService {
       AppException.badRequest({ message: 'Token already checked out' });
     }
 
-    const now = moment().format('YYYY-MM-DD HH:mm:ss');
     const payload: Partial<ParkingToken> = {
       isExited: true,
       checkOutDateTime: dto.checkOutDateTime,
       checkOutOperatorId: Number(dto.checkOutOperatorId),
-      updatedAt: now,
     };
     if (dto.paymentMethod) payload.paymentMethod = Number(dto.paymentMethod);
     // Unpaid at entry (or token unknown) and paid now -> the check-out operator took the payment
@@ -218,7 +213,6 @@ export class HandheldParkingTokenService {
       tokenNumber: dto.tokenNumber.trim(),
       status: 'active',
       tokenType: TokenTypeEnum.Handheld,
-      generatedDateTime: now,
     });
   }
 
@@ -324,7 +318,6 @@ export class HandheldParkingTokenService {
       rows.map((r) => r.tokenNumber),
     );
 
-    const now = moment().format('YYYY-MM-DD HH:mm:ss');
     const toInsert: any[] = [];
     const toUpdate: Array<{ id: number; patch: any }> = [];
     const seen = new Set<string>();
@@ -364,7 +357,6 @@ export class HandheldParkingTokenService {
             ...(!existing.isExited || existing.amount == null
               ? { amount: row.amount }
               : {}),
-            updatedAt: now,
           },
         });
         continue;
@@ -385,8 +377,6 @@ export class HandheldParkingTokenService {
         status: 'active',
         tokenType: TokenTypeEnum.Handheld,
         isExited: 0,
-        generatedDateTime: now,
-        updatedAt: now,
       });
     }
 
@@ -497,7 +487,6 @@ export class HandheldParkingTokenService {
       rows.map((r) => r.tokenNumber),
     );
 
-    const now = moment().format('YYYY-MM-DD HH:mm:ss');
     const toInsert: any[] = [];
     const toUpdate: Array<{ id: number; patch: any }> = [];
     const seen = new Set<string>();
@@ -529,7 +518,6 @@ export class HandheldParkingTokenService {
         ...(row.foc_operator_id !== undefined
           ? { foc_operator_id: row.foc_operator_id }
           : {}),
-        updatedAt: now,
       };
 
       const existing = existingMap.get(key);
@@ -545,7 +533,6 @@ export class HandheldParkingTokenService {
           tokenNumber: row.tokenNumber,
           status: 'active',
           tokenType: TokenTypeEnum.Handheld,
-          generatedDateTime: now,
         });
         continue;
       }
@@ -734,7 +721,6 @@ export class HandheldParkingTokenService {
     const token = await this.findLatestOrFail(dto.tokenNumber);
     const updated = await ParkingToken.query().patchAndFetchById(token.id, {
       pos_id: dto.posId,
-      updatedAt: moment().format('YYYY-MM-DD HH:mm:ss'),
     });
     return {
       tokenNumber: updated.tokenNumber,
@@ -746,7 +732,6 @@ export class HandheldParkingTokenService {
     const token = await this.findLatestOrFail(dto.tokenNumber);
     const updated = await ParkingToken.query().patchAndFetchById(token.id, {
       foc_operator_id: dto.focOperatorId,
-      updatedAt: moment().format('YYYY-MM-DD HH:mm:ss'),
     });
     return {
       tokenNumber: updated.tokenNumber,
