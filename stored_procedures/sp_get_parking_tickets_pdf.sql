@@ -75,7 +75,7 @@ BEGIN
     WHERE (
             v_device IS NULL
             OR (v_device = 'handheld' AND pt.tokenType = 'handheld')
-            OR (v_device = 'system' AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
+            OR (v_device IN ('ticketmachine', 'system') AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
           )
       AND (p_site_id IS NULL OR pt.site = p_site_id)
       AND (p_vehicle_type IS NULL OR pt.vehicleType = p_vehicle_type)

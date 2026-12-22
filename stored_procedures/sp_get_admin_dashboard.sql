@@ -53,7 +53,7 @@ BEGIN
     WHERE (
             v_device IS NULL
             OR (v_device = 'handheld' AND pt.tokenType = 'handheld')
-            OR (v_device = 'system' AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
+            OR (v_device IN ('ticketmachine', 'system') AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
           )
       AND (p_site_id IS NULL OR pt.site = p_site_id)
       AND (p_payment_method IS NULL OR pt.paymentMethod = p_payment_method)
@@ -73,7 +73,7 @@ BEGIN
     WHERE (
             v_device IS NULL
             OR (v_device = 'handheld' AND pt.tokenType = 'handheld')
-            OR (v_device = 'system' AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
+            OR (v_device IN ('ticketmachine', 'system') AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
           )
       AND pt.checkInDateTime IS NOT NULL
       AND (p_site_id IS NULL OR pt.site = p_site_id)
@@ -110,7 +110,7 @@ BEGIN
     WHERE (
             v_device IS NULL
             OR (v_device = 'handheld' AND pt.tokenType = 'handheld')
-            OR (v_device = 'system' AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
+            OR (v_device IN ('ticketmachine', 'system') AND COALESCE(pt.tokenType, 'ticketMachine') != 'handheld')
           )
       AND (p_site_id IS NULL OR pt.site = p_site_id)
       AND (p_payment_method IS NULL OR pt.paymentMethod = p_payment_method)
