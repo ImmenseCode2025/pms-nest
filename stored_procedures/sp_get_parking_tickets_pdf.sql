@@ -59,8 +59,12 @@ BEGIN
         pt.checkInDateTime AS check_in_date_time,
         pt.checkOutDateTime AS check_out_date_time,
         pt.status AS status,
-        pm.name AS payment_method,
+        CASE
+            WHEN COALESCE(pt.paymentMethod, 0) = 0 THEN 'Unpaid'
+            ELSE pm.name
+        END AS payment_method,
         op.username AS operator_name,
+        out_op.username AS check_out_operator_name,
         pay_op.username AS payment_operator_name,
         CASE
             WHEN pt.tokenType = 'handheld' THEN hw.ipOrApi
@@ -72,7 +76,12 @@ BEGIN
     LEFT JOIN parking_price pp ON pp.vehicleType = pt.vehicleType AND pp.siteId = pt.site
     LEFT JOIN payment_method pm ON pm.id = pt.paymentMethod
     LEFT JOIN operators op ON op.id = pt.checkInOperatorId
-    LEFT JOIN operators pay_op ON pay_op.id = NULLIF(pt.payment_operator_id, 0)
+    LEFT JOIN operators out_op ON out_op.id = NULLIF(pt.checkOutOperatorId, 0)
+    -- Collected by: same rule as sp_get_parking_tickets
+    LEFT JOIN operators pay_op ON pay_op.id = CASE
+        WHEN COALESCE(pt.paymentMethod, 0) = 0 THEN NULL
+        ELSE COALESCE(NULLIF(pt.payment_operator_id, 0), NULLIF(pt.checkInOperatorId, 0))
+    END
     LEFT JOIN hardware hw ON hw.id = pt.hardware
     WHERE (
             v_device IS NULL
