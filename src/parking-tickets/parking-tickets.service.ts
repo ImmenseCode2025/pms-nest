@@ -133,7 +133,7 @@ export class ParkingTicketsService {
         vehicle_type: row.vehicle_type || '-',
         payment_method: row.payment_method || '-',
         operator_name: row.operator_name || '-',
-        handheld_device: row.handheld_device || '-',
+        payment_operator_name: row.payment_operator_name || '-',
         check_in_date_time: GlobalHelper.formatDateTime(row?.check_in_date_time),
         check_out_date_time: GlobalHelper.formatDateTime(row?.check_out_date_time),
         status: row.status || 'Active',
@@ -235,10 +235,9 @@ export class ParkingTicketsService {
       { key: 'vehicle_type', name: 'Vehicle Type', width: 18, align: 'center' },
       { key: 'payment_method', name: 'Payment Method', width: 18, align: 'center' },
       { key: 'operator_name', name: 'Operator', width: 18, align: 'center' },
-      { key: 'handheld_device', name: 'Handheld Device', width: 20, align: 'center' },
+      { key: 'payment_operator_name', name: 'Collected By', width: 18, align: 'center' },
       { key: 'check_in_date_time', name: 'Check-In Time', width: 22, align: 'center' },
       { key: 'check_out_date_time', name: 'Check-Out Time', width: 22, align: 'center' },
-      { key: 'status', name: 'Status', width: 14, align: 'center' },
       { key: 'amount', name: 'Amount (PKR)', width: 16, align: 'right' },
     ];
 

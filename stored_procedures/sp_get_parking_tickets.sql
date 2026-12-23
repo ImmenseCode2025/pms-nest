@@ -68,6 +68,10 @@ BEGIN
             ELSE JSON_OBJECT('id', op.id, 'name', op.username)
         END AS check_in_operator,
         CASE
+            WHEN pay_op.id IS NULL THEN NULL
+            ELSE JSON_OBJECT('id', pay_op.id, 'name', pay_op.username)
+        END AS payment_operator,
+        CASE
             WHEN pt.tokenType = 'handheld' THEN hw.ipOrApi
             ELSE NULL
         END AS handheld_device
@@ -77,6 +81,7 @@ BEGIN
     LEFT JOIN parking_price pp ON pp.vehicleType = pt.vehicleType AND pp.siteId = pt.site
     LEFT JOIN payment_method pm ON pm.id = pt.paymentMethod
     LEFT JOIN operators op ON op.id = pt.checkInOperatorId
+    LEFT JOIN operators pay_op ON pay_op.id = NULLIF(pt.payment_operator_id, 0)
     LEFT JOIN hardware hw ON hw.id = pt.hardware
     WHERE (
             v_device IS NULL

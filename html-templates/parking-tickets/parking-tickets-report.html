@@ -404,10 +404,9 @@
             <th style="width: 52px;">Vehicle Type</th>
             <th style="width: 58px;">Payment Method</th>
             <th style="width: 62px;">Operator</th>
-            <th style="width: 70px;">Handheld Device</th>
+            <th style="width: 70px;">Collected By</th>
             <th style="width: 75px;">Check-In Time</th>
             <th style="width: 75px;">Check-Out Time</th>
-            <th style="width: 44px;" class="text-center">Status</th>
             <th style="width: 58px;" class="text-right">Amount (PKR)</th>
           </tr>
         </thead>
@@ -425,12 +424,9 @@
                 <td>{{this.vehicle_type}}</td>
                 <td>{{this.payment_method}}</td>
                 <td>{{this.operator_name}}</td>
-                <td>{{this.handheld_device}}</td>
+                <td>{{this.payment_operator_name}}</td>
                 <td class="tabular-num">{{this.check_in_date_time}}</td>
                 <td class="tabular-num">{{this.check_out_date_time}}</td>
-                <td class="text-center">
-                  <span class="badge badge-{{this.status_class}}">{{this.status}}</span>
-                </td>
                 <td class="text-right tabular-num" style="font-weight: 700; color: var(--text-main);">
                   {{this.amount}}
                 </td>
@@ -438,7 +434,7 @@
             {{/each}}
           {{else}}
             <tr>
-              <td colspan="13" class="no-data-cell">No parking ticket records found matching the specified filter criteria.</td>
+              <td colspan="12" class="no-data-cell">No parking ticket records found matching the specified filter criteria.</td>
             </tr>
           {{/if}}
         </tbody>

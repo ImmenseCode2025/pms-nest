@@ -61,6 +61,7 @@ BEGIN
         pt.status AS status,
         pm.name AS payment_method,
         op.username AS operator_name,
+        pay_op.username AS payment_operator_name,
         CASE
             WHEN pt.tokenType = 'handheld' THEN hw.ipOrApi
             ELSE NULL
@@ -71,6 +72,7 @@ BEGIN
     LEFT JOIN parking_price pp ON pp.vehicleType = pt.vehicleType AND pp.siteId = pt.site
     LEFT JOIN payment_method pm ON pm.id = pt.paymentMethod
     LEFT JOIN operators op ON op.id = pt.checkInOperatorId
+    LEFT JOIN operators pay_op ON pay_op.id = NULLIF(pt.payment_operator_id, 0)
     LEFT JOIN hardware hw ON hw.id = pt.hardware
     WHERE (
             v_device IS NULL
