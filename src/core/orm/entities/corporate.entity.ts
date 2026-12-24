@@ -17,6 +17,8 @@ export class Corporate extends Mapping {
   email?: string;
   address?: number;
   location?: string;
+  latitude?: string | null;
+  longitude?: string | null;
   contactPersonName?: string;
   contactNumber?: string;
   password?: string;
