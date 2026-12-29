@@ -39,6 +39,7 @@ import { HandheldParkingTokenModule } from './handheld-parking-token/handheld-pa
 import { PortalNotificationsModule } from './portal-notifications/portal-notifications.module';
 import { CorporateFinanceModule } from './corporate-finance/corporate-finance.module';
 import { PaymentsModule } from './payments/payments.module';
+import { DailyFilesModule } from './daily-files/daily-files.module';
 
 @Module({
   imports: [
@@ -91,6 +92,7 @@ import { PaymentsModule } from './payments/payments.module';
     PortalNotificationsModule,
     CorporateFinanceModule,
     PaymentsModule,
+    DailyFilesModule,
   ],
 
   controllers: [AppController],
