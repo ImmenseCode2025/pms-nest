@@ -15,14 +15,36 @@ import { Request, Response } from 'express';
 import { ResponseHelper } from 'src/core/helper/response.helper';
 import { CreateDailyFileDto } from './dto/create-daily-file.dto';
 import { DailyFilesPaginatedDto } from './dto/daily-files-paginated.dto';
+import { GenerateTokenCsvDto } from './dto/generate-token-csv.dto';
 import { UpdateDailyFileDto } from './dto/update-daily-file.dto';
 import { DailyFilesService } from './daily-files.service';
+import { TokenCsvService } from './token-csv.service';
 
 @Controller('api/daily-files')
 export class DailyFilesController {
   constructor(
     private readonly dailyFilesService: DailyFilesService,
+    private readonly tokenCsvService: TokenCsvService,
   ) {}
+
+  // Same function as the nightly saveTokenInCsv cron. Same date again = file is overwritten
+  @Post('/generate-token-csv')
+  async generateTokenCsv(
+    @Body() dto: GenerateTokenCsvDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      const data = await this.tokenCsvService.generate(dto.date);
+      return ResponseHelper.success({
+        res,
+        data,
+        message: 'Parking tokens CSV generated successfully',
+      });
+    } catch (error) {
+      return ResponseHelper.error({ res, req, error });
+    }
+  }
 
   @Post('/create')
   async create(

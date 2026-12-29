@@ -55,4 +55,21 @@ export class FilesUploadService {
 
     return uploadResults;
   }
+
+  // Replaces the content of a file already in our bucket; its link stays the same
+  async overwriteFile(fileUrl: string, file: { buffer: Buffer; mimetype: string }) {
+    const baseUrl = this.appConfigService.getR2Url('/').replace(/\/+$/, '');
+    if (!fileUrl.startsWith(`${baseUrl}/`)) {
+      throw new Error(`File is not in our R2 bucket: ${fileUrl}`);
+    }
+
+    await this.s3Client.send(
+      new PutObjectCommand({
+        Bucket: this.bucketName,
+        Key: decodeURIComponent(fileUrl.slice(baseUrl.length + 1)),
+        Body: file.buffer,
+        ContentType: file.mimetype,
+      }),
+    );
+  }
 }

@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { FilesUploadModule } from 'src/files-upload/files-upload.module';
+import { DailyFilesModule } from 'src/daily-files/daily-files.module';
 import { AppQueueModule } from '../app-queue/app-queue.module';
 import { TasksService } from './tasks.service';
 
 @Module({
-  imports: [AppQueueModule, FilesUploadModule],
+  imports: [AppQueueModule, DailyFilesModule],
   providers: [TasksService],
   exports: [TasksService],
 })
