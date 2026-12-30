@@ -12,12 +12,13 @@ import {
   Res,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { Public } from 'src/core/guard/public.decorator';
 import { ResponseHelper } from 'src/core/helper/response.helper';
+import { DailyFilesService } from './daily-files.service';
 import { CreateDailyFileDto } from './dto/create-daily-file.dto';
 import { DailyFilesPaginatedDto } from './dto/daily-files-paginated.dto';
 import { GenerateTokenCsvDto } from './dto/generate-token-csv.dto';
 import { UpdateDailyFileDto } from './dto/update-daily-file.dto';
-import { DailyFilesService } from './daily-files.service';
 import { TokenCsvService } from './token-csv.service';
 
 @Controller('api/daily-files')
@@ -27,7 +28,7 @@ export class DailyFilesController {
     private readonly tokenCsvService: TokenCsvService,
   ) {}
 
-  // Same function as the nightly saveTokenInCsv cron. Same date again = file is overwritten
+  @Public()
   @Post('/generate-token-csv')
   async generateTokenCsv(
     @Body() dto: GenerateTokenCsvDto,
