@@ -50,7 +50,7 @@ export class FilesUploadController {
   @UseInterceptors(
     InterceptorHelper.s3GlobalFileInterceptorMultiple({
       fieldNames: [{ name: 'media' }],
-      validations: { media: FileExtensionsEnum.All },
+      validations: { media: `${FileExtensionsEnum.All}|csv|CSV` },
     }),
   )
   @Post('public')

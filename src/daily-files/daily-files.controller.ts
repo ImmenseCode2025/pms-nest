@@ -47,6 +47,7 @@ export class DailyFilesController {
     }
   }
 
+  @Public()
   @Post('/create')
   async create(
     @Body() dto: CreateDailyFileDto,
