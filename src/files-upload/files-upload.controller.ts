@@ -10,6 +10,8 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { JwtAuthGuard } from 'src/core/guard/jwt-auth.guard';
+import { Public } from 'src/core/guard/public.decorator';
+import { SyncKeyGuard } from 'src/core/guard/sync-key.guard';
 import { FileExtensionsEnum } from 'src/core/helper/enum/global.enum';
 import { ResponseHelper } from 'src/core/helper/response.helper';
 import { InterceptorHelper } from 'src/core/interceptors/files-interceptor';
@@ -46,7 +48,9 @@ export class FilesUploadController {
     }
   }
 
-  @UseGuards(JwtAuthGuard)
+  // Server-to-server: no user login, `x-sync-key` header required
+  @Public()
+  @UseGuards(SyncKeyGuard)
   @UseInterceptors(
     InterceptorHelper.s3GlobalFileInterceptorMultiple({
       fieldNames: [{ name: 'media' }],
