@@ -25,6 +25,7 @@ export class ParkingToken extends Mapping {
   vehicleType?: number;
   paymentMethod?: number;
   tokenType?: string;
+  token_checkout_type?: string | null; // check-out kahan se hua: ticketMachine | handheld
   carNo?: string;
   isExited?: boolean | number;
   updatedAt?: Date | string;

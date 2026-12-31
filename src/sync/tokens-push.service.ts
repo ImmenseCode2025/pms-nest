@@ -28,6 +28,7 @@ const UPDATABLE = [
   'amount',
   'checkInOperatorId',
   'checkOutOperatorId',
+  'token_checkout_type',
 ];
 
 // Apna merge rule hai (upsert mein dekho) — UPDATABLE mein nahi
@@ -106,6 +107,7 @@ export class TokensPushService {
       payment_operator_id: toInt(r.payment_operator_id) || (!completed && paymentMethod ? checkInOperatorId : 0) || 0,
       // Handheld k ticket handheld mein, baaki sab ticketMachine
       tokenType: r.token_type === TokenTypeEnum.Handheld ? TokenTypeEnum.Handheld : TokenTypeEnum.TicketMachine,
+      token_checkout_type: checkoutType(r.token_checkout_type),
       syncVersion: Number(r.version),
     };
   }
@@ -139,6 +141,11 @@ export class TokensPushService {
 
 function isBlank(v: any): boolean {
   return LodashHelper.isNil(v) || v === '';
+}
+
+// Sirf jaani hui values — baaki sab null
+function checkoutType(v: any): TokenTypeEnum | null {
+  return v === TokenTypeEnum.Handheld || v === TokenTypeEnum.TicketMachine ? v : null;
 }
 
 function toInt(v: any): number | null {

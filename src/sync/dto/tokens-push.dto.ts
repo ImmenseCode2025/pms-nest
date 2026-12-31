@@ -17,6 +17,7 @@ export interface PushedToken {
   amount: number | string | null;
   status: 'INSIDE' | 'COMPLETED' | null;
   token_type?: string | null; // 'ticketMachine' | 'handheld' — purana site server na bheje to ticketMachine
+  token_checkout_type?: string | null; // check-out kahan se hua: 'ticketMachine' | 'handheld' (null = exit nahi / purana ticket)
 }
 
 export class TokensPushDto {

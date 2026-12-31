@@ -192,6 +192,7 @@ export class HandheldParkingTokenService {
       isExited: true,
       checkOutDateTime: dto.checkOutDateTime,
       checkOutOperatorId: Number(dto.checkOutOperatorId),
+      token_checkout_type: TokenTypeEnum.Handheld,
     };
     if (dto.paymentMethod) payload.paymentMethod = Number(dto.paymentMethod);
     // Unpaid at entry (or token unknown) and paid now -> the check-out operator took the payment
@@ -510,6 +511,7 @@ export class HandheldParkingTokenService {
         isExited: 1,
         checkOutDateTime: row.checkOutDateTime,
         checkOutOperatorId: row.checkOutOperatorId,
+        token_checkout_type: TokenTypeEnum.Handheld,
         ...(row.paymentMethod !== undefined
           ? { paymentMethod: row.paymentMethod }
           : {}),
